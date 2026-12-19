@@ -1,5 +1,6 @@
 #!/bin/sh
-# OldDeb default X session: Openbox with the deshell desktop shell.
+# OldDeb X session: the desktop chosen at install time (default: Openbox with
+# the deshell desktop shell).
 #
 # Started by `startx` on tty1 (the live session autologins there). A user's
 # ~/.xinitrc, if present, takes over completely.
@@ -7,6 +8,27 @@
 if [ -f "$HOME/.xinitrc" ]; then
     exec sh "$HOME/.xinitrc"
 fi
+
+# The installer writes the selected desktop here: deshell (default), xfce,
+# lxde, lxqt, mate, cinnamon, plasma, gnome, or yami (Wayland/sway, which is
+# not started by startx).
+DESKTOP=deshell
+if [ -r /etc/olddeb/desktop ]; then
+    # shellcheck disable=SC1091
+    . /etc/olddeb/desktop
+fi
+DESKTOP="${DESKTOP:-deshell}"
+case "$DESKTOP" in
+    deshell|xfce|lxde|lxqt|mate|cinnamon|plasma|gnome) ;;
+    yami)
+        echo "OldDeb: Yami ($DESKTOP) is a Wayland session (sway), not X11; log in on tty1 and run 'sway' instead of startx." >&2
+        exit 1
+        ;;
+    *)
+        echo "OldDeb: unknown desktop '$DESKTOP'; starting Openbox + deshell." >&2
+        DESKTOP=deshell
+        ;;
+esac
 
 # GTK needs a session bus. On a normal logind session pam_systemd provides
 # one; if we were started from somewhere else, make our own.
@@ -17,15 +39,11 @@ if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ] && [ -z "${OLDEB_DBUS_STARTED:-}" ]; t
     fi
 fi
 
-export XDG_CURRENT_DESKTOP=deshell
-export XDG_SESSION_DESKTOP=deshell
 export XDG_SESSION_TYPE=x11
 
 if [ -f "$HOME/.Xresources" ]; then
     xrdb -merge "$HOME/.Xresources" 2>/dev/null || true
 fi
-# Plain dark root while deshell draws its wallpaper.
-xsetroot -solid '#0b0d10' 2>/dev/null || true
 
 # Xorg does not read /etc/default/keyboard by itself. Apply the configured
 # layout (olddeb-language, the installer, or manual editing) to this session.
@@ -87,10 +105,15 @@ fi
 # PolicyKit agent: PCManFM asks udisks2 for mounts. Removable media is
 # allowed for the active local user, but internal disks need authorisation;
 # without an agent that request fails silently. deshell does not process
-# XDG autostart, so start the agent here.
-if command -v lxpolkit >/dev/null 2>&1; then
-    lxpolkit >/dev/null 2>&1 &
-fi
+# XDG autostart, so start the agent here for the desktops that do not ship
+# their own agent (LXQt, MATE, Cinnamon, Plasma and GNOME start theirs).
+case "$DESKTOP" in
+    deshell|xfce|lxde)
+        if command -v lxpolkit >/dev/null 2>&1; then
+            lxpolkit >/dev/null 2>&1 &
+        fi
+        ;;
+esac
 
 # Input methods. IBus is installed with the language support: start its daemon
 # for the session and point GTK2/GTK3, Qt and XIM clients at it. Without this
@@ -99,22 +122,81 @@ if command -v ibus-daemon >/dev/null 2>&1; then
     export GTK_IM_MODULE=ibus
     export QT_IM_MODULE=ibus
     export XMODIFIERS=@im=ibus
-    ibus-daemon -drx >/dev/null 2>&1 &
+    # GNOME Shell starts its own IBus daemon through the session.
+    if [ "$DESKTOP" != gnome ]; then
+        ibus-daemon -drx >/dev/null 2>&1 &
+    fi
 fi
 
-# Openbox provides the window manager features deshell expects (EWMH,
-# workspaces, task list); deshell itself draws panel, launcher and tray.
-openbox &
-
-# deshell must not map its windows before Openbox owns the screen: a panel
-# created during the WM's startup scan stays unmapped forever.
-i=0
-while [ "$i" -lt 100 ]; do
-    if xprop -root -notype _NET_SUPPORTING_WM_CHECK 2>/dev/null | grep -q 'window id'; then
-        break
+# exec_desktop COMMAND [ARG...] - fail with a useful hint if the chosen
+# desktop was not installed, otherwise replace this shell with it.
+exec_desktop() {
+    cmd="$1"
+    if ! command -v "$cmd" >/dev/null 2>&1; then
+        echo "OldDeb: the selected desktop ($DESKTOP) is not installed: $cmd not found." >&2
+        echo "Install it, or set DESKTOP=deshell in /etc/olddeb/desktop." >&2
+        exit 1
     fi
-    i=$((i + 1))
-    sleep 0.1
-done
+    exec "$@"
+}
 
-exec deshell
+case "$DESKTOP" in
+    deshell)
+        export XDG_CURRENT_DESKTOP=deshell
+        export XDG_SESSION_DESKTOP=deshell
+        # Plain dark root while deshell draws its wallpaper.
+        xsetroot -solid '#0b0d10' 2>/dev/null || true
+
+        # Openbox provides the window manager features deshell expects (EWMH,
+        # workspaces, task list); deshell itself draws panel, launcher and tray.
+        openbox &
+
+        # deshell must not map its windows before Openbox owns the screen: a
+        # panel created during the WM's startup scan stays unmapped forever.
+        i=0
+        while [ "$i" -lt 100 ]; do
+            if xprop -root -notype _NET_SUPPORTING_WM_CHECK 2>/dev/null | grep -q 'window id'; then
+                break
+            fi
+            i=$((i + 1))
+            sleep 0.1
+        done
+
+        exec deshell
+        ;;
+    xfce)
+        export XDG_CURRENT_DESKTOP=XFCE
+        export XDG_SESSION_DESKTOP=xfce
+        exec_desktop startxfce4
+        ;;
+    lxde)
+        export XDG_CURRENT_DESKTOP=LXDE
+        export XDG_SESSION_DESKTOP=LXDE
+        exec_desktop startlxde
+        ;;
+    lxqt)
+        export XDG_CURRENT_DESKTOP=LXQt
+        export XDG_SESSION_DESKTOP=lxqt
+        exec_desktop startlxqt
+        ;;
+    mate)
+        export XDG_CURRENT_DESKTOP=MATE
+        export XDG_SESSION_DESKTOP=mate
+        exec_desktop mate-session
+        ;;
+    cinnamon)
+        export XDG_CURRENT_DESKTOP=X-Cinnamon
+        export XDG_SESSION_DESKTOP=cinnamon
+        exec_desktop cinnamon-session
+        ;;
+    plasma)
+        export XDG_CURRENT_DESKTOP=KDE
+        export XDG_SESSION_DESKTOP=KDE
+        exec_desktop startplasma-x11
+        ;;
+    gnome)
+        export XDG_CURRENT_DESKTOP=GNOME
+        export XDG_SESSION_DESKTOP=gnome
+        exec_desktop gnome-session
+        ;;
+esac

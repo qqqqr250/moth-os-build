@@ -19,6 +19,9 @@ BOOT_PART=""
 TARGET_DESC="the target disk"
 ANSWERS=""
 PROGRESS=""
+DESKTOP="deshell"
+DESKTOP_NAME="Openbox + deshell"
+DESKTOP_PACKAGES=""
 
 while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -168,6 +171,26 @@ else
     AUTOLOGIN=0
 fi
 
+# --- desktop environment ---
+DESKTOP_MENU=(
+    "deshell" "Openbox + deshell (included, lightest)"
+    "xfce" "Xfce 4 (lightweight, good for old PCs)"
+    "lxde" "LXDE (very light)"
+    "lxqt" "LXQt (light, Qt-based)"
+    "mate" "MATE (classic desktop)"
+    "cinnamon" "Cinnamon (modern desktop)"
+    "plasma" "KDE Plasma (full-featured, heavy)"
+    "gnome" "GNOME (heavy, 2 GB+ RAM)"
+)
+if [ "$(dpkg --print-architecture)" = amd64 ]; then
+    DESKTOP_MENU+=("yami" "Yami (Wayland/sway, amd64 only, heavy)")
+fi
+DESKTOP="$(whiptail --title "$TITLE" --menu \
+    "Desktop environment for the installed system.\n\nOpenbox + deshell is included on this medium. The other desktops (and the Yami shell) are downloaded during installation and need Internet access." \
+    24 78 11 \
+    "${DESKTOP_MENU[@]}" \
+    3>&1 1>&2 2>&3)" || exit 0
+
 # --- language and keyboard ---
 LOCALE_CHOICE="$(whiptail --title "$TITLE" --menu \
     "System language for the installed system.\n\nYou can change it later with: sudo olddeb-language" \
@@ -293,6 +316,381 @@ if whiptail --title "$TITLE" --yesno \
 fi
 }
 
+# --- desktop environment install helpers ---
+desktop_env_label() {
+    case "$1" in
+        deshell)  echo "Openbox + deshell" ;;
+        xfce)     echo "Xfce 4" ;;
+        lxde)     echo "LXDE" ;;
+        lxqt)     echo "LXQt" ;;
+        mate)     echo "MATE" ;;
+        cinnamon) echo "Cinnamon" ;;
+        plasma)   echo "KDE Plasma" ;;
+        gnome)    echo "GNOME" ;;
+        yami)     echo "Yami" ;;
+        *)        echo "$1" ;;
+    esac
+}
+
+# Yami supports English, Russian, Brazilian Portuguese, Spanish, German, French,
+# Ukrainian and Polish; match its installer to the selected system locale.
+yami_lang_for_locale() {
+    case "${1:-}" in
+        ru*) echo ru ;;
+        pt*) echo pt-BR ;;
+        es*) echo es ;;
+        de*) echo de ;;
+        fr*) echo fr ;;
+        uk*) echo uk ;;
+        pl*) echo pl ;;
+        *)   echo en ;;
+    esac
+}
+
+desktop_env_packages() {
+    case "$1" in
+        xfce)
+            echo "xfce4 xfce4-terminal xfce4-notifyd thunar-volman xfce4-power-manager"
+            ;;
+        lxde)
+            echo "lxde"
+            ;;
+        lxqt)
+            echo "lxqt"
+            ;;
+        mate)
+            echo "mate-desktop-environment-core"
+            ;;
+        cinnamon)
+            echo "cinnamon"
+            ;;
+        plasma)
+            echo "kde-plasma-desktop kwin-x11 systemsettings kscreen powerdevil kde-config-screenlocker plasma-pa"
+            ;;
+        gnome)
+            echo "gnome-session gnome-shell gnome-control-center nautilus gnome-terminal gnome-settings-daemon gnome-shell-extensions"
+            ;;
+        yami)
+            # Wayland stack for the Yami shell on sway. Yami's own package set,
+            # minus packages bookworm does not ship (cliphist, fastfetch,
+            # adw-gtk3). The shell binaries themselves are installed below from
+            # GitHub by Yami's official installer, and cliphist (the clipboard
+            # history Yami is built on) as a static GitHub release binary.
+            echo "sway xwayland xdg-utils xdg-desktop-portal xdg-desktop-portal-wlr xdg-desktop-portal-gtk polkitd gnome-keyring pipewire pipewire-pulse wireplumber pulseaudio-utils network-manager bluez wl-clipboard grim brightnessctl playerctl git power-profiles-daemon libxkbcommon0 libpam0g fontconfig kitty btop wlsunset udisks2 gvfs gvfs-backends gvfs-fuse"
+            ;;
+        *)
+            echo ""
+            ;;
+    esac
+}
+
+prepare_target_apt() {
+    # The squashfs resolv.conf is the build-time placeholder. Use the live
+    # session's resolver for apt in the target (the LUKS path does the same).
+    if [ -s /etc/resolv.conf ]; then
+        local tmp_resolv="$MNT/etc/resolv.conf.olddeb-tmp"
+        if cp -L /etc/resolv.conf "$tmp_resolv" 2>/dev/null &&
+           [ -s "$tmp_resolv" ]; then
+            mv -f "$tmp_resolv" "$MNT/etc/resolv.conf"
+        else
+            rm -f "$tmp_resolv"
+        fi
+    fi
+    # Debian sources must exist for apt in the target even if the image was
+    # built without them (olddeb-repo adds its own file under sources.list.d).
+    local have_sources=""
+    for f in "$MNT"/etc/apt/sources.list.d/*.list \
+             "$MNT"/etc/apt/sources.list.d/*.sources; do
+        if [ -e "$f" ]; then
+            have_sources=1
+            break
+        fi
+    done
+    if [ ! -s "$MNT/etc/apt/sources.list" ] && [ -z "$have_sources" ]; then
+        cat > "$MNT/etc/apt/sources.list" <<'EOF'
+deb http://deb.debian.org/debian bookworm main
+deb http://security.debian.org/debian-security bookworm-security main
+EOF
+    fi
+}
+
+run_as_target_user() {
+    local uid="$1" gid="$2" home="$3"
+    shift 3
+    chroot --userspec="$uid:$gid" --groups="$gid" "$MNT" env -i \
+        HOME="$home" USER=user LOGNAME=user \
+        PATH="$home/.local/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/games:/usr/games" \
+        LANG="${LOCALE:-C.UTF-8}" LC_ALL="${LOCALE:-C.UTF-8}" \
+        XDG_RUNTIME_DIR=/tmp/yami-runtime \
+        "$@"
+}
+
+install_yami_shell() {
+    # Yami is a Wayland shell for niri/Hyprland/sway. OldDeb uses sway (in
+    # bookworm) and Yami's official installer, which downloads the signed
+    # prebuilt x86_64 release. It runs as the target user with --no-sudo:
+    # packages and services were handled above, and OldDeb keeps dhcpcd
+    # instead of NetworkManager.
+    local uid gid home src data sway_dir sway_cfg ylang log tail_out
+    uid="$(chroot "$MNT" id -u user)" || die "Cannot find the target user."
+    gid="$(chroot "$MNT" id -g user)" || die "Cannot find the target user's group."
+    home="$(chroot "$MNT" getent passwd user | cut -d: -f6)" || home=""
+    [ -n "$home" ] || home=/home/user
+    [ -d "$MNT$home" ] || die "The target user's home directory is missing."
+
+    for tool in bash git curl ssh-keygen tar sha256sum; do
+        if ! chroot "$MNT" sh -c "command -v $tool >/dev/null 2>&1"; then
+            die "Yami needs $tool in the installed system, but it is missing."
+        fi
+    done
+
+    install -d -o "$uid" -g "$gid" -m 0700 "$MNT/tmp/yami-runtime"
+    rm -f "$MNT/tmp/yami-install.sh" "$MNT/tmp/yami-install.log"
+
+    if ! curl -fsSL --proto '=https' --proto-redir '=https' \
+        https://raw.githubusercontent.com/Trendorin/yami/main/install.sh \
+        -o "$MNT/tmp/yami-install.sh" >/dev/null 2>&1; then
+        rm -rf "$MNT/tmp/yami-runtime"
+        die "Cannot download Yami's installer from GitHub. Check the network or choose Openbox + deshell."
+    fi
+    chmod 0755 "$MNT/tmp/yami-install.sh"
+
+    ylang="$(yami_lang_for_locale "${LOCALE:-}")"
+    status "Installing the Yami shell from GitHub (downloads release binaries) ..." 77
+    log="$MNT/tmp/yami-install.log"
+    if ! run_as_target_user "$uid" "$gid" "$home" \
+        bash /tmp/yami-install.sh --yes --no-sudo --no-login --no-fork \
+        --no-games --no-count --lang "$ylang" </dev/null >"$log" 2>&1; then
+        tail_out="$(tail -n 6 "$log" 2>/dev/null | tr '\n' ' ' || true)"
+        rm -rf "$MNT/tmp/yami-runtime"
+        die "Yami installation failed. Check the network and free disk space, or choose Openbox + deshell. $tail_out"
+    fi
+
+    if [ ! -x "$MNT$home/.local/bin/yami-shell" ] ||
+       [ ! -x "$MNT$home/.local/bin/yami-agents" ]; then
+        rm -rf "$MNT/tmp/yami-runtime"
+        die "Yami's installer finished but yami-shell or yami-agents is missing."
+    fi
+
+    # bookworm does not ship cliphist, which Yami's clipboard history (the
+    # launcher's Tab page, Mod+V) is built on; put the static release binary
+    # next to the shell in ~/.local/bin. It is a GitHub download like the
+    # shell itself, but a failure only costs the clipboard history, so it is
+    # reported and skipped, not fatal.
+    if curl -fsSL --proto '=https' --proto-redir '=https' \
+        https://github.com/sentriz/cliphist/releases/download/v0.7.0/v0.7.0-linux-amd64 \
+        -o "$MNT/tmp/cliphist" >/dev/null 2>&1 &&
+        [ -s "$MNT/tmp/cliphist" ] &&
+        head -c 4 "$MNT/tmp/cliphist" | grep -q 'ELF'; then
+        install -d -o "$uid" -g "$gid" -m 0755 "$MNT$home/.local/bin"
+        install -o "$uid" -g "$gid" -m 0755 \
+            "$MNT/tmp/cliphist" "$MNT$home/.local/bin/cliphist"
+    else
+        status "Continuing without cliphist: Yami's clipboard history will stay empty." 78
+    fi
+    rm -f "$MNT/tmp/cliphist"
+
+    # With --no-sudo Yami skips its core services step, so install the
+    # yami-agents portal and D-Bus service files as the user (what its
+    # installer/apps.sh do_agents would have done).
+    data="$MNT$home/.local/share"
+    src="$data/yami/src/shell/agents/config"
+    if [ ! -r "$src/yami-agents.portal" ] ||
+       [ ! -r "$src/org.freedesktop.impl.portal.desktop.yamiagents.service" ]; then
+        rm -rf "$MNT/tmp/yami-runtime"
+        die "Yami was installed but its portal service files are missing."
+    fi
+    install -d -o "$uid" -g "$gid" -m 0755 \
+        "$data/xdg-desktop-portal/portals" "$data/dbus-1/services"
+    install -o "$uid" -g "$gid" -m 0644 "$src/yami-agents.portal" \
+        "$data/xdg-desktop-portal/portals/yami-agents.portal"
+    sed "s|@BIN@|$home/.local/bin/yami-agents|g" \
+        "$src/org.freedesktop.impl.portal.desktop.yamiagents.service" \
+        > "$data/dbus-1/services/org.freedesktop.impl.portal.desktop.yamiagents.service"
+    chown "$uid:$gid" \
+        "$data/dbus-1/services/org.freedesktop.impl.portal.desktop.yamiagents.service"
+    chmod 0644 \
+        "$data/dbus-1/services/org.freedesktop.impl.portal.desktop.yamiagents.service"
+
+    # sway does not read XDG autostart and Yami leaves keys/rules to the
+    # compositor's config, so give the user a minimal working sway config that
+    # starts Yami and binds its launcher/settings/lock/power commands.
+    sway_dir="$MNT$home/.config/sway"
+    sway_cfg="$sway_dir/config"
+    install -d -o "$uid" -g "$gid" -m 0755 "$sway_dir"
+    if [ ! -f "$sway_cfg" ]; then
+        cat > "$sway_cfg" <<'EOF'
+# OldDeb: sway session for the Yami shell.
+#
+# Yami draws the bar, dock, launcher, notifications, lock screen and settings.
+# Under sway its keys and window rules stay in this file; edit these bindings
+# to your liking.
+
+xwayland enable
+
+# Super (Mod4) is Yami's "Mod" key.
+set $mod Mod4
+floating_modifier $mod
+
+exec dbus-update-activation-environment --systemd WAYLAND_DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP=sway XDG_SESSION_TYPE=wayland XDG_SESSION_DESKTOP=sway
+exec $HOME/.local/bin/yami-shell autostart
+
+# Yami shell
+bindsym $mod+space exec $HOME/.local/bin/yami-shell msg launcher
+bindsym $mod+d exec $HOME/.local/bin/yami-shell msg launcher
+bindsym $mod+s exec $HOME/.local/bin/yami-shell msg settings
+bindsym $mod+a exec $HOME/.local/bin/yami-shell msg control
+bindsym $mod+v exec $HOME/.local/bin/yami-shell msg clipboard
+bindsym $mod+Escape exec $HOME/.local/bin/yami-shell msg lock
+bindsym $mod+Shift+e exec $HOME/.local/bin/yami-shell msg power
+bindsym Ctrl+Alt+Delete exec $HOME/.local/bin/yami-shell msg power
+bindsym Print exec $HOME/.local/bin/yami-shell msg screenshot
+bindsym $mod+t exec kitty
+bindsym $mod+Return exec kitty
+
+# Windows and workspaces
+bindsym $mod+q kill
+bindsym $mod+f fullscreen toggle
+bindsym $mod+g floating toggle
+bindsym $mod+h focus left
+bindsym $mod+j focus down
+bindsym $mod+k focus up
+bindsym $mod+l focus right
+bindsym $mod+Left focus left
+bindsym $mod+Down focus down
+bindsym $mod+Up focus up
+bindsym $mod+Right focus right
+bindsym $mod+Shift+h move left
+bindsym $mod+Shift+j move down
+bindsym $mod+Shift+k move up
+bindsym $mod+Shift+l move right
+bindsym $mod+Shift+Left move left
+bindsym $mod+Shift+Down move down
+bindsym $mod+Shift+Up move up
+bindsym $mod+Shift+Right move right
+bindsym $mod+1 workspace number 1
+bindsym $mod+2 workspace number 2
+bindsym $mod+3 workspace number 3
+bindsym $mod+4 workspace number 4
+bindsym $mod+5 workspace number 5
+bindsym $mod+6 workspace number 6
+bindsym $mod+7 workspace number 7
+bindsym $mod+8 workspace number 8
+bindsym $mod+9 workspace number 9
+bindsym $mod+Shift+1 move container to workspace number 1
+bindsym $mod+Shift+2 move container to workspace number 2
+bindsym $mod+Shift+3 move container to workspace number 3
+bindsym $mod+Shift+4 move container to workspace number 4
+bindsym $mod+Shift+5 move container to workspace number 5
+bindsym $mod+Shift+6 move container to workspace number 6
+bindsym $mod+Shift+7 move container to workspace number 7
+bindsym $mod+Shift+8 move container to workspace number 8
+bindsym $mod+Shift+9 move container to workspace number 9
+bindsym $mod+r mode "resize"
+bindsym $mod+Shift+c reload
+
+mode "resize" {
+    bindsym h resize shrink width 10 px
+    bindsym j resize grow height 10 px
+    bindsym k resize shrink height 10 px
+    bindsym l resize grow width 10 px
+    bindsym Left resize shrink width 10 px
+    bindsym Down resize grow height 10 px
+    bindsym Up resize shrink height 10 px
+    bindsym Right resize grow width 10 px
+    bindsym Return mode "default"
+    bindsym Escape mode "default"
+}
+EOF
+    else
+        grep -q 'yami-shell autostart' "$sway_cfg" ||
+            printf '\n# OldDeb: Yami shell\nexec $HOME/.local/bin/yami-shell autostart\n' >> "$sway_cfg"
+    fi
+    # Yami's own configs pair the shell with a cliphist feed (its niri config
+    # writes the same line); add it to ours too, when cliphist made it in.
+    if [ -x "$MNT$home/.local/bin/cliphist" ] &&
+        ! grep -q 'cliphist store' "$sway_cfg"; then
+        printf '%s\n' \
+            '# OldDeb: feed the Yami clipboard history (cliphist has no bookworm package).' \
+            'exec wl-paste --type text --watch cliphist store' >> "$sway_cfg"
+    fi
+    chown "$uid:$gid" "$sway_cfg"
+    chmod 0644 "$sway_cfg"
+
+    if ! run_as_target_user "$uid" "$gid" "$home" \
+        "$home/.local/bin/yami-shell" config portals >/dev/null 2>&1; then
+        rm -rf "$MNT/tmp/yami-runtime"
+        rm -f "$MNT/tmp/yami-install.sh" "$MNT/tmp/yami-install.log"
+        die "Yami was installed but its xdg-desktop-portal setup failed."
+    fi
+
+    rm -rf "$MNT/tmp/yami-runtime"
+    rm -f "$MNT/tmp/yami-install.sh" "$MNT/tmp/yami-install.log"
+    status "The Yami shell is installed for user." 79
+}
+
+install_desktop_environment() {
+    DESKTOP_NAME="$(desktop_env_label "$DESKTOP")"
+    install -d "$MNT/etc/olddeb"
+    printf 'DESKTOP=%s\n' "$DESKTOP" > "$MNT/etc/olddeb/desktop"
+    chmod 0644 "$MNT/etc/olddeb/desktop"
+
+    [ "$DESKTOP" = deshell ] && return 0
+
+    DESKTOP_PACKAGES="$(desktop_env_packages "$DESKTOP")"
+    [ -n "$DESKTOP_PACKAGES" ] || die "Unsupported desktop environment: $DESKTOP"
+
+    status "Installing $DESKTOP_NAME from Debian (needs Internet) ..." 74
+    prepare_target_apt
+    if ! chroot "$MNT" env DEBIAN_FRONTEND=noninteractive apt-get update \
+        >/dev/null 2>&1; then
+        die "Cannot refresh package lists to install $DESKTOP_NAME; check the network or choose the included Openbox + deshell desktop."
+    fi
+    # --no-install-recommends keeps old machines lean and prevents a display
+    # manager (lightdm/sddm/gdm3) from replacing the tty1 autologin session.
+    if ! chroot "$MNT" env DEBIAN_FRONTEND=noninteractive apt-get -y \
+        -o Dpkg::Options::=--force-confdef \
+        -o Dpkg::Options::=--force-confold \
+        --no-install-recommends install $DESKTOP_PACKAGES >/dev/null 2>&1; then
+        die "Cannot install $DESKTOP_NAME. Check the network and free disk space, or choose Openbox + deshell."
+    fi
+    # Cinnamon and Yami pull NetworkManager in (Yami's package set names it);
+    # OldDeb uses dhcpcd, so mask NetworkManager offline in the target (which
+    # also prevents D-Bus activation) instead of letting it fight dhcpcd for
+    # the interfaces. Also make sure no desktop dependency left a display
+    # manager enabled to compete with the tty1 autologin session.
+    systemctl --root="$MNT" mask NetworkManager.service \
+        >/dev/null 2>&1 ||
+        ln -sfn /dev/null "$MNT/etc/systemd/system/NetworkManager.service" 2>/dev/null || true
+    for dm in lightdm sddm gdm3; do
+        systemctl --root="$MNT" disable "$dm.service" \
+            >/dev/null 2>&1 || true
+    done
+    if [ "$DESKTOP" = yami ]; then
+        [ -x "$MNT/usr/bin/sway" ] ||
+            die "Yami needs sway, but it is missing from the installed system."
+        [ -x "$MNT/usr/bin/kitty" ] ||
+            die "Yami needs kitty, but it is missing from the installed system."
+        install_yami_shell
+    fi
+    # Verify the session launcher made it in, so a broken install fails here
+    # rather than at the first graphical login.
+    local launcher=""
+    case "$DESKTOP" in
+        xfce)     launcher=/usr/bin/startxfce4 ;;
+        lxde)     launcher=/usr/bin/startlxde ;;
+        lxqt)     launcher=/usr/bin/startlxqt ;;
+        mate)     launcher=/usr/bin/mate-session ;;
+        cinnamon) launcher=/usr/bin/cinnamon-session ;;
+        plasma)   launcher=/usr/bin/startplasma-x11 ;;
+        gnome)    launcher=/usr/bin/gnome-session ;;
+    esac
+    if [ -n "$launcher" ] && [ ! -x "$MNT$launcher" ]; then
+        die "$DESKTOP_NAME was installed but $launcher is missing."
+    fi
+    status "$DESKTOP_NAME is installed." 80
+}
+
 # --- answers from the graphical installer ---
 if [ -n "$ANSWERS" ]; then
     [ -r "$ANSWERS" ] || die "Cannot read the answers file."
@@ -310,6 +708,8 @@ if [ -n "$ANSWERS" ]; then
     ENABLE_SSH="$(answer ENABLE_SSH)"
     LUKS="$(answer ENCRYPT)"
     LUKS_PASS="$(answer LUKS_PASS)"
+    DESKTOP="$(answer DESKTOP)"
+    [ -n "$DESKTOP" ] || DESKTOP="deshell"
 
     case "$DEV" in
         /dev/*) ;;
@@ -339,6 +739,16 @@ if [ -n "$ANSWERS" ]; then
 else
     ask_interactive
 fi
+
+case "$DESKTOP" in
+    deshell|xfce|lxde|lxqt|mate|cinnamon|plasma|gnome) ;;
+    yami)
+        if [ "$(dpkg --print-architecture)" != amd64 ]; then
+            die "Yami needs an amd64 system (x86_64). Choose another desktop, such as Openbox + deshell."
+        fi
+        ;;
+    *) die "Invalid desktop environment: $DESKTOP" ;;
+esac
 
 if [ "$LUKS" = 1 ]; then
     # cryptsetup is needed here to format the target. The installed system
@@ -474,8 +884,7 @@ if [ "$LUKS" = 1 ]; then
         # squashfs that rsync copied, so add them to the target itself. Newer
         # media that already ship them take the fast path above.
         status "Installing encryption support in the installed system ..." 72
-        rm -f "$MNT/etc/resolv.conf"
-        cp -L /etc/resolv.conf "$MNT/etc/resolv.conf" 2>/dev/null || true
+        prepare_target_apt
         chroot "$MNT" apt-get update >/dev/null 2>&1 ||
             die "apt-get update failed in the installed system; encryption needs network access."
         chroot "$MNT" apt-get -y install cryptsetup cryptsetup-initramfs >/dev/null 2>&1 ||
@@ -511,6 +920,10 @@ rm -f "$MNT/etc/sudoers.d/olddeb-live"
 
 printf 'user:%s\n' "$PASS1" | chroot "$MNT" chpasswd || die "Cannot set the user password."
 
+# Install the chosen desktop (the default is already in the live system) and
+# record it for /etc/X11/xinit/xinitrc.
+install_desktop_environment
+
 case "$(dpkg --print-architecture)" in
     amd64) BROWSER_NAME="Helium" ;;
     i386)  BROWSER_NAME="Firefox ESR" ;;
@@ -518,15 +931,24 @@ case "$(dpkg --print-architecture)" in
 esac
 
 # The live medium is CLI-first. An installed system with automatic login also
-# starts the desktop; without it, the user runs startx after logging in.
+# starts the desktop; without it, the user runs startx (or sway for Yami)
+# after logging in.
 install -d "$MNT/etc/olddeb"
 if [ "$AUTOLOGIN" = 1 ]; then
     : > "$MNT/etc/olddeb/installed"
     DESKTOP_LINE="starts automatically on tty1 (Ctrl+Alt+F2 for a console)"
-else
+elif [ "$DESKTOP_NAME" = "Openbox + deshell" ]; then
     rm -f "$MNT/etc/olddeb/installed"
     rm -f "$MNT/etc/systemd/system/getty@tty1.service.d/autologin.conf"
     DESKTOP_LINE="startx   (Openbox + deshell, needs 512 MB RAM)"
+else
+    rm -f "$MNT/etc/olddeb/installed"
+    rm -f "$MNT/etc/systemd/system/getty@tty1.service.d/autologin.conf"
+    if [ "$DESKTOP" = yami ]; then
+        DESKTOP_LINE="sway     ($DESKTOP_NAME, Wayland)"
+    else
+        DESKTOP_LINE="startx   ($DESKTOP_NAME)"
+    fi
 fi
 
 # The installer launcher entry and its live-only PolicyKit rule are for the
@@ -550,7 +972,8 @@ cat > "$MNT/etc/motd" <<EOF
   OldDeb 12 (bookworm)
   --------------------
 
-  Desktop:           $DESKTOP_LINE
+  Desktop:           $DESKTOP_NAME
+  Session:           $DESKTOP_LINE
   Browser:           $BROWSER_NAME
   Network status:    ip -br a ; cat /etc/resolv.conf
   SSH:               $SSH_LINE

@@ -47,10 +47,31 @@ if [ -d /run/live ] && [ -x /usr/lib/olddeb/write-live-motd ]; then
     /usr/lib/olddeb/write-live-motd
 else
 
+DESKTOP=deshell
+if [ -r /etc/olddeb/desktop ]; then
+    # shellcheck disable=SC1091
+    . /etc/olddeb/desktop
+fi
+case "${DESKTOP:-deshell}" in
+    xfce)     DESKTOP_NAME="Xfce 4" ;;
+    lxde)     DESKTOP_NAME="LXDE" ;;
+    lxqt)     DESKTOP_NAME="LXQt" ;;
+    mate)     DESKTOP_NAME="MATE" ;;
+    cinnamon) DESKTOP_NAME="Cinnamon" ;;
+    plasma)   DESKTOP_NAME="KDE Plasma" ;;
+    gnome)    DESKTOP_NAME="GNOME" ;;
+    yami)     DESKTOP_NAME="Yami" ;;
+    *)        DESKTOP_NAME="Openbox + deshell" ;;
+esac
+
 if [ -f /etc/olddeb/installed ]; then
     DESKTOP_LINE="starts automatically on tty1 (Ctrl+Alt+F2 for a console)"
-else
+elif [ "$DESKTOP_NAME" = "Openbox + deshell" ]; then
     DESKTOP_LINE="startx   (Openbox + deshell, needs 512 MB RAM)"
+elif [ "${DESKTOP:-deshell}" = yami ]; then
+    DESKTOP_LINE="sway     ($DESKTOP_NAME, Wayland)"
+else
+    DESKTOP_LINE="startx   ($DESKTOP_NAME)"
 fi
 
 if [ -e /etc/systemd/system/multi-user.target.wants/ssh.service ] ||
@@ -71,7 +92,8 @@ cat > /etc/motd <<EOF
   OldDeb 12 (bookworm)
   --------------------
 
-  Desktop:           $DESKTOP_LINE
+  Desktop:           $DESKTOP_NAME
+  Session:           $DESKTOP_LINE
   Browser:           $BROWSER_NAME
   Network status:    ip -br a ; cat /etc/resolv.conf
   SSH:               $SSH_LINE

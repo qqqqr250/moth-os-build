@@ -117,7 +117,8 @@ cat > "$MNT/etc/motd" <<EOF
   OldDeb 12 (bookworm)
   --------------------
 
-  Desktop:           starts automatically on tty1 (Ctrl+Alt+F2 for a console)
+  Desktop:           Openbox + deshell
+  Session:           starts automatically on tty1 (Ctrl+Alt+F2 for a console)
   Browser:           $BROWSER_NAME
   Network status:    ip -br a ; cat /etc/resolv.conf
   SSH (disabled):    sudo systemctl start ssh

@@ -1,7 +1,10 @@
 # OldDeb 12 (bookworm)
 
 Debian 12 based, command-line first, for old PCs. This medium also carries an
-optional graphical desktop: Xorg + Openbox + the deshell shell.
+optional graphical desktop: Xorg + Openbox + the deshell shell by default;
+Xfce, LXDE, LXQt, MATE, Cinnamon, KDE Plasma and GNOME can be chosen at
+install time. On amd64, the Yami Wayland shell (on sway) is also offered; it
+needs Internet access and more disk space.
 
 ## Live session
 
@@ -12,17 +15,38 @@ optional graphical desktop: Xorg + Openbox + the deshell shell.
 ## Desktop
 
 On an installed system with automatic login (the default), tty1 logs in as
-`user` and starts the desktop automatically; Ctrl+Alt+F2 gives a console. The
-live medium stays on the text console: log in and run
+`user` and starts the chosen desktop automatically; Ctrl+Alt+F2 gives a
+console. The live medium stays on the text console: log in and run
 
 ```sh
 startx
 ```
 
+The default desktop is Openbox + deshell. The installers can also install
+Xfce, LXDE, LXQt, MATE, Cinnamon, KDE Plasma or GNOME from Debian instead;
+those choices need Internet access during installation. On amd64, **Yami**
+(https://github.com/Trendorin/yami) is available as a Wayland shell on sway:
+it installs the sway/Wayland packages from Debian and downloads Yami's signed
+prebuilt release from GitHub during installation. Yami is not available on
+i386, needs Internet access in the live session, and is a heavier install
+(roughly 0.7 GB of packages and dependencies in total, plus Yami binaries
+and the `cliphist` clipboard helper downloaded from GitHub).
+
+The choice is saved in `/etc/olddeb/desktop` (for example `DESKTOP=xfce` or
+`DESKTOP=yami`); edit that file to switch between already-installed desktops,
+then restart the session. For Yami, log in on tty1 and run `sway` (not
+`startx`); its launcher (`Mod+Space`), settings (`Mod+S`), lock (`Mod+Escape`),
+power menu (`Mod+Shift+E`) and terminal (`Mod+T` for kitty) are bound in
+`~/.config/sway/config` (`Mod` is the Super/Windows key), and `~/.local/bin`
+holds `yami`, `yami-shell`, `yami-agents` and `cliphist`. If `startx` is run
+while `DESKTOP=yami`, it prints a hint and exits.
+
 `Super+Space` opens the deshell launcher, right-clicking the desktop opens the
 Openbox menu. Programs found in the launcher include Terminal, PCManFM and, on
 the live medium, "Install OldDeb to disk". Log out by closing deshell, or switch
-back to a text console with Ctrl+Alt+F2.
+back to a text console with Ctrl+Alt+F2. These extra launcher and menu notes
+describe the default Openbox + deshell desktop; the other desktops provide
+their own launchers, panels and menus.
 
 The default file manager is **PCManFM**: open it from the launcher or run
 `pcmanfm`. It is a small GTK file manager that stays usable on 256–512 MB.
@@ -131,8 +155,16 @@ On the live desktop, open **Install OldDeb to disk** from the launcher (or run
 `olddeb-installer`). The graphical wizard asks for the target disk, computer
 name, user password, language and keyboard layout, then shows a summary before
 anything is written. It installs GRUB and shows the progress of each stage.
-The same options — automatic desktop login, SSH and LUKS encryption — are
-available in the wizard.
+The same options — desktop environment, automatic desktop login, SSH and LUKS
+encryption — are available in the wizard.
+
+The desktop environment defaults to the included Openbox + deshell. Choosing
+Xfce, LXDE, LXQt, MATE, Cinnamon, KDE Plasma or GNOME downloads it from Debian
+during installation, so it needs Internet access in the live session. No
+display manager is installed; the chosen session still starts through the tty1
+autologin and `startx`. On amd64, Yami (Wayland on sway) is also offered; it
+needs Internet access and more disk space, its shell is downloaded from GitHub
+during installation, and it starts with `sway` instead of `startx`.
 
 On the console, run:
 

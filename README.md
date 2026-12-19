@@ -9,7 +9,7 @@ the released images.
 | Distribution | Debian 12 "bookworm" |
 | Architectures | i386 (`linux-image-686`, non-PAE) and amd64 |
 | Boot | BIOS only — syslinux/isolinux, hybrid ISO |
-| Session | CLI by default; `startx` starts Xorg + Openbox + deshell |
+| Session | CLI by default; `startx` starts Xorg + the chosen desktop (default: Openbox + deshell) |
 | Browser | Helium 0.22.6.1 (amd64), Firefox ESR (i386) |
 | Output | live ISO, raw disk image, rootfs tarball |
 
@@ -96,6 +96,55 @@ Helium's sandbox needs unprivileged user namespaces; the amd64 image ships a
 sysctl drop-in that keeps them enabled. `links2` and `w3m` remain installed for
 text-only and low-RAM use.
 
+## Desktop environments
+
+The console (`sudo install-to-disk`) and graphical (`olddeb-installer`)
+installers let you choose the desktop for the installed system. **Openbox +
+deshell** is the default and is already on the medium (no network needed).
+The other choices are installed from Debian during the install, so they need
+Internet access in the live session and more disk space:
+
+| Choice | Packages installed | Session command |
+| --- | --- | --- |
+| `deshell` | already included | Openbox + deshell |
+| `xfce` | `xfce4`, terminal, notifyd, power manager, Thunar volume manager | `startxfce4` |
+| `lxde` | `lxde` | `startlxde` |
+| `lxqt` | `lxqt` | `startlxqt` |
+| `mate` | `mate-desktop-environment-core` | `mate-session` |
+| `cinnamon` | `cinnamon` | `cinnamon-session` |
+| `plasma` | `kde-plasma-desktop`, `kwin-x11`, `systemsettings`, `kscreen`, `powerdevil`, `kde-config-screenlocker`, `plasma-pa` | `startplasma-x11` |
+| `gnome` | `gnome-session`, `gnome-shell`, `gnome-control-center`, `nautilus`, `gnome-terminal`, `gnome-settings-daemon`, `gnome-shell-extensions` | `gnome-session` |
+| `yami` (amd64 only) | `sway`, `xwayland`, portals (`wlr`/`gtk`), PipeWire, `kitty`, `network-manager` (masked), Yami runtime tools, plus Yami's official installer (GitHub release) | `sway` (Wayland) |
+
+The installer writes `DESKTOP=<name>` to `/etc/olddeb/desktop` on the target.
+`/etc/X11/xinit/xinitrc` reads that file (defaulting to `deshell` when it is
+absent) and starts the matching X session, so `startx` and the tty1 autologin
+both use the chosen desktop. Installs use `--no-install-recommends`, which
+keeps the footprint small and avoids pulling a display manager
+(lightdm/sddm/gdm3) that would replace OldDeb's tty1 autologin. If the network
+or package install fails, the installer stops with an error before finishing
+the install.
+
+**Yami** is a Wayland desktop shell (https://github.com/Trendorin/yami), not
+an X11 session. It is offered on amd64 only: its prebuilt binaries need
+x86_64 and glibc 2.34+, and bookworm does not carry niri/xwayland-satellite or
+the Rust toolchain Yami would need to build there, so OldDeb runs Yami on
+`sway` instead. Selecting it installs the Debian Wayland/sway packages above,
+then runs Yami's official installer as the target user (`--no-sudo`, so
+OldDeb's dhcpcd networking and services stay in charge), installs the
+`yami-agents` portal/D-Bus files it skips without root, adds the `cliphist`
+clipboard helper as a static GitHub binary (bookworm does not package it),
+and writes a minimal `~/.config/sway/config` that starts `yami-shell
+autostart` with launcher, settings, lock, power, terminal and
+window-management bindings plus the `wl-paste`/`cliphist` clipboard feed.
+The yield is a heavier install than the X11 choices: roughly 0.7 GB of
+packages and dependencies installed in total, plus about 30 MB downloaded
+from GitHub during installation (Yami's release binaries and cliphist).
+The tty1 autostart and manual session command for Yami is `sway`, not
+`startx`; `xinitrc` prints a hint if `startx` is run for Yami. After the first
+login Yami opens its first-run setup, and `yami`, `yami-shell`,
+`yami-agents` and `cliphist` live in `~/.local/bin`.
+
 ## Updates
 
 The same files are also built as Debian packages, so an installed system can
@@ -174,8 +223,10 @@ never starts it, so an upgrade cannot cut an active SSH session.
   tty1 autologin.
 - Installs deshell system-wide (`/usr/lib/deshell` + `/usr/bin/deshell`) because
   the upstream installer is per-user, and ships a default
-  `/etc/X11/xinit/xinitrc` that starts Openbox and deshell for every user.
-  The session is opt-in: `startx` on a text console.
+  `/etc/X11/xinit/xinitrc` that starts the installed desktop chosen at install
+  time (Openbox + deshell by default, or Xfce, LXDE, LXQt, MATE, Cinnamon,
+  KDE Plasma, GNOME, or Yami on amd64 via sway/Wayland). On the live medium
+  the session is opt-in: `startx` on a text console (`sway` for Yami).
 - Installs the `olddeb-*` update packages, so the desktop, browser and base
   files are dpkg-owned and upgrade through apt.
 

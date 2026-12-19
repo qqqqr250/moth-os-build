@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import os
+import platform
 import re
 import shlex
 import subprocess
@@ -69,6 +70,26 @@ LOCALES = (
     ("el_GR.UTF-8", "Greek"),
     ("C.UTF-8", "English (minimal C locale)"),
 )
+
+# Keep this in step with install-to-disk and /etc/X11/xinit/xinitrc.  Only
+# deshell is included on the medium; the others are downloaded during install.
+DESKTOPS = (
+    ("deshell", "Openbox + deshell", "included, lightest"),
+    ("xfce", "Xfce 4", "lightweight, good for old PCs"),
+    ("lxde", "LXDE", "very light"),
+    ("lxqt", "LXQt", "light, Qt-based"),
+    ("mate", "MATE", "classic desktop"),
+    ("cinnamon", "Cinnamon", "modern desktop"),
+    ("plasma", "KDE Plasma", "full-featured, heavy"),
+    ("gnome", "GNOME", "heavy, 2 GB+ RAM"),
+    ("yami", "Yami", "Wayland with sway, amd64 only, heavy"),
+)
+DESKTOP_NAMES = {key: name for key, name, _note in DESKTOPS}
+YAMI_SUPPORTED = platform.machine().lower() in ("x86_64", "amd64")
+
+
+def desktop_name(desktop: str) -> str:
+    return DESKTOP_NAMES.get(desktop, "Openbox + deshell")
 
 
 def default_layout(locale: str) -> str:
@@ -346,6 +367,27 @@ class InstallerWindow(Gtk.ApplicationWindow):
         self.layout_entry.set_hexpand(True)
         self._grid_label(grid, 4, "Keyboard layout")
         grid.attach(self.layout_entry, 1, 4, 1, 1)
+
+        self.desktop_combo = Gtk.ComboBoxText()
+        for desktop, name, note in DESKTOPS:
+            if desktop == "yami" and not YAMI_SUPPORTED:
+                continue
+            self.desktop_combo.append(desktop, f"{name} ({note})")
+        self.desktop_combo.set_active_id("deshell")
+        self._grid_label(grid, 5, "Desktop environment")
+        grid.attach(self.desktop_combo, 1, 5, 1, 1)
+
+        desktop_hint = Gtk.Label(
+            label="Openbox + deshell is on this medium. The other desktops "
+                  "(and the Yami shell) are downloaded during installation "
+                  "and need an Internet connection. Yami needs amd64 and "
+                  "does not fit the 32-bit edition.",
+        )
+        desktop_hint.set_xalign(0)
+        desktop_hint.set_line_wrap(True)
+        desktop_hint.set_max_width_chars(52)
+        desktop_hint.get_style_context().add_class("dim")
+        grid.attach(desktop_hint, 1, 6, 1, 1)
         box.pack_start(grid, False, False, 0)
 
         options = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
@@ -358,7 +400,7 @@ class InstallerWindow(Gtk.ApplicationWindow):
         self.autologin_switch.set_active(True)
         options.pack_start(
             self._option_row("Start the desktop automatically",
-                             "Logs in on tty1 and starts Openbox + deshell.",
+                             "Logs in on tty1 and starts the chosen desktop.",
                              self.autologin_switch),
             False, False, 0)
 
@@ -651,6 +693,11 @@ class InstallerWindow(Gtk.ApplicationWindow):
         layout = self.layout_entry.get_text().strip()
         if not re.match(r"^[A-Za-z0-9_-]+$", layout):
             errors.append("Enter a keyboard layout such as us, gb or de.")
+        desktop = self.desktop_combo.get_active_id() or "deshell"
+        if desktop not in DESKTOP_NAMES:
+            errors.append("Choose a desktop environment.")
+        elif desktop == "yami" and not YAMI_SUPPORTED:
+            errors.append("Yami needs the amd64 edition of OldDeb.")
         if self.luks_switch.get_active():
             first = self.luks_pass1.get_text()
             if not first:
@@ -667,13 +714,17 @@ class InstallerWindow(Gtk.ApplicationWindow):
         for child in self.summary_grid.get_children():
             self.summary_grid.remove(child)
         locale = self.locale_combo.get_active_id() or "en_US.UTF-8"
+        desktop = self.desktop_combo.get_active_id() or "deshell"
+        manual_start = "sway" if desktop == "yami" else "startx"
         rows = [
             ("Disk", self.selected_disk or ""),
             ("Computer name", self.hostname_entry.get_text().strip()),
             ("Language", locale),
             ("Keyboard", self.layout_entry.get_text().strip()),
+            ("Desktop", desktop_name(desktop)),
             ("Start desktop", "automatically at boot"
-             if self.autologin_switch.get_active() else "manual (startx)"),
+             if self.autologin_switch.get_active()
+             else f"manual ({manual_start})"),
             ("SSH server", "enabled" if self.ssh_switch.get_active()
              else "disabled"),
             ("Encryption", "LUKS, passphrase at boot"
@@ -689,10 +740,17 @@ class InstallerWindow(Gtk.ApplicationWindow):
             self.summary_grid.attach(name, 0, index, 1, 1)
             self.summary_grid.attach(detail, 1, index, 1, 1)
         self.summary_grid.show_all()
-        self.summary_warning.set_text(
-            f"Everything on {self.selected_disk} will be erased. "
-            "This cannot be undone."
-        )
+        warning = (f"Everything on {self.selected_disk} will be erased. "
+                   "This cannot be undone.")
+        if desktop == "yami":
+            warning += (" Yami's Debian packages and its shell binaries are "
+                        "downloaded during installation; Internet access is "
+                        "required.")
+        elif desktop != "deshell":
+            warning += (f" The {desktop_name(desktop)} desktop is downloaded "
+                        "from Debian during installation; Internet access is "
+                        "required.")
+        self.summary_warning.set_text(warning)
 
     def _start_install(self) -> None:
         try:
@@ -715,6 +773,8 @@ class InstallerWindow(Gtk.ApplicationWindow):
                     f"LOCALE={self.locale_combo.get_active_id()}\n")
                 handle.write(
                     f"LAYOUT={self.layout_entry.get_text().strip()}\n")
+                desktop = self.desktop_combo.get_active_id() or "deshell"
+                handle.write(f"DESKTOP={desktop}\n")
                 handle.write(
                     f"ENABLE_SSH={1 if self.ssh_switch.get_active() else 0}\n")
                 handle.write(
