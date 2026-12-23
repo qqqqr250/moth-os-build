@@ -45,6 +45,7 @@ class Shell:
             self.panel = Panel(cfg.panel, self.x11)
             self.launcher = Launcher(cfg.launcher)
             self.panel.on_launcher = self.launcher.toggle
+            self.launcher.on_ram = self.panel.open_memory_popup
 
             self.hotkey = Hotkey(cfg.launcher.hotkey, self.launcher.toggle)
             self.hotkey.start()

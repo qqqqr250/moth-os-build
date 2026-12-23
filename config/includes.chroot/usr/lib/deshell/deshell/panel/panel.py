@@ -126,6 +126,15 @@ class Panel(Gtk.Window):
         if self.on_launcher is not None:
             self.on_launcher()
 
+    def open_memory_popup(self) -> bool:
+        """Open the memory module's popup, if the module is on the panel."""
+        for widget in self._modules:
+            opener = getattr(widget, "open_popup", None)
+            if opener is not None:
+                opener()
+                return True
+        return False
+
     # -- struts --------------------------------------------------------
 
     def _on_map(self, *_args) -> bool:

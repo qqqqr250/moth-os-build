@@ -35,7 +35,11 @@ tarballs from the same desktop-enabled source, and `v12.3` makes Helium the
 default browser on amd64 and Firefox ESR the default on i386. 12.5.0 adds a
 GTK3 graphical installer to the live desktop: a wizard for the disk, account,
 language, options, summary and progress, still backed by the same
-`install-to-disk` engine and with the text installer on the console. 12.4.9
+`install-to-disk` engine and with the text installer on the console. The same
+series adds the static `olddeb` control center (Rust, std only, musl, for
+amd64 and i386), hardware-revival presets, a deshell memory indicator with a
+launcher `>` command palette and offline mode, and a signed apt repository.
+12.4.9
 packages expand the OldDeb Store catalogue to 218 applications; 12.4.8
 added the OldDeb Store, a GTK3 application installer with a curated
 catalogue, full-archive search and an updates page; 12.4.7 added OldDeb
@@ -56,27 +60,31 @@ config/
   bootloaders/isolinux/   splash-free boot menu
   hooks/live/             chroot hooks: packages, branding, live user, cleanup
   includes.chroot/        installer, wifi-connect, services, sysctl/journald,
-                          deshell (vendored 0.1.1), xinitrc, launcher entries
+                          deshell (vendored 0.1.1 + local additions), xinitrc,
+                          launcher entries, presets, retro prompt
   package-lists/          installed package set
   preseed/
 packaging/
-  olddeb-base/            installer, low-RAM config, branding, fetch (deb)
+  olddeb-base/            installer, low-RAM config, branding, fetch, olddeb (deb)
   olddeb-desktop/         deshell + X session (deb)
   olddeb-browser/         Helium (amd64) / Firefox ESR (i386) (deb)
   olddeb-fetch/           vendored fetch source, logo and transitional package
-  olddeb-repo/            apt source + olddeb-enable-repo (deb)
+  olddeb-repo/            signed apt source, archive keyring + enable helper (deb)
 scripts/
   build.sh                ISO build (live-build wrapper)
   build-fetch.sh          build the static amd64/i386 fetch binaries
+  build-olddeb-tool.sh    build the static amd64/i386 olddeb control center
   fetch-helium.sh         download/verify the pinned Helium tarball
   make-packages.sh        build the olddeb-*.deb update packages
-  make-repo.sh            generate the flat apt repository
+  make-repo.sh            generate and sign the flat apt repository
   make-disk-image.sh      MBR/ext4 image with GRUB
   make-rootfs.sh          rootfs tarball
-  setup-host.sh           host dependencies
+  setup-host.sh           host dependencies (including gnupg and rustup/musl)
   setup-i386-sysroot.sh   i386 sysroot for the static fetch build
   test-qemu.sh            boot an artifact in QEMU
   probe.sh                package/name validation
+tools/
+  olddeb/                 Rust source of the olddeb control center (std only)
 ```
 
 ## Browser
@@ -167,13 +175,41 @@ alongside Debian. To publish a release, build the packages and regenerate the
 flat repository, then copy `repo/` to `docs/repo/` in the product repository:
 
 ```sh
-VERSION=12.4 ./scripts/make-packages.sh
+VERSION=12.5.0 ./scripts/make-packages.sh
 ./scripts/make-repo.sh
 ```
 
 Older installs enable the repository once with `olddeb-enable-repo --install`
-(from the `olddeb-repo` package, also attached to the release). The repository
-is unsigned and served over HTTPS from GitHub Pages; apt trusts it explicitly.
+(from the `olddeb-repo` package, also attached to the release).
+
+### Signed repository
+
+`make-repo.sh` signs `Release` with the OldDeb archive key and writes both
+`Release.gpg` and `InRelease`. It also copies the public keyring (and ASCII
+armored `.asc`) next to `Release` and checks `InRelease` with `gpgv` against
+`packaging/olddeb-repo/olddeb-archive-keyring.gpg`:
+
+```
+OldDeb Archive Signing Key <olddeb@users.noreply.github.com>
+Fingerprint: DC18 1961 AEEF C176 D809  917A 54A9 58D0 051A 5060
+```
+
+- `olddeb-repo` installs the keyring at
+  `/usr/share/keyrings/olddeb-archive-keyring.gpg`; `olddeb.list` and
+  `olddeb-enable-repo` use
+  `deb [signed-by=/usr/share/keyrings/olddeb-archive-keyring.gpg] ...`.
+- `make-repo.sh` uses `OLDEB_GPG_KEY` if set, otherwise the secret key with
+  the user id above. If the keyring is present but no secret key is found it
+  fails; `OLDEB_SKIP_SIGN=1` writes an unsigned test repository instead.
+- The private key is never committed. Keep the offline backup safe and import
+  it into the keyring of the user that runs `make-repo.sh` (the build
+  instructions use `sudo`, which reads `/root/.gnupg`; either import it there
+  or run with `sudo -E GNUPGHOME="$HOME/.gnupg"`). Rotate the committed
+  keyring if the key is ever lost or exposed.
+- Rebuilding the packages also needs `gnupg` and a Rust toolchain with
+  `x86_64-unknown-linux-musl` and `i686-unknown-linux-musl`; `setup-host.sh`
+  apt-installs `gnupg` and bootstraps a minimal rustup under `/usr/local`.
+
 The Helium tarball is not stored in the repository — the amd64 browser package
 downloads it, with a pinned SHA-256, during installation.
 
@@ -201,15 +237,55 @@ The store can be opened on a particular page or package from a terminal:
 `olddeb-store --updates`, `olddeb-store --search firefox` or
 `olddeb-store firefox-esr`.
 
+## Control center: `olddeb`
+
+`tools/olddeb` is a Rust 2021, std-only program built as static musl binaries
+for amd64 and i386 by `scripts/build-olddeb-tool.sh` (via rust-lld). Both are
+staged in `olddeb-base` (`/usr/lib/olddeb/olddeb/olddeb-{amd64,i386}`) and
+selected by the `/usr/bin/olddeb` wrapper, keeping the package
+`Architecture: all` like `fetch`.
+
+- `olddeb` / `olddeb status [--json]`: TUI dashboard (architecture, zram,
+  firewall ports, persistence) or plain status on non-terminals.
+- `olddeb firewall list|allow|deny|apply`: default-deny base rules plus
+  persistent `/etc/olddeb/firewall.allowed` and temporary
+  `/run/olddeb-firewall.temp` rules (named services ssh, http, https, dns,
+  mdns, samba, cups, rsync, vnc, rdp, or raw ports; `--temp 30m` expires via
+  `systemd-run`).
+- `olddeb ssh on|off|status`: allow tcp/22 and enable/start sshd in one step.
+- `olddeb mem [show|top [N]|drop]`: memory/zram details, top processes and
+  clean page-cache drop.
+- `olddeb persist-setup`: formats an unused disk/partition ext4 as
+  `persistence` with `/persistence.conf` (`/ union`); on live media only.
+- `olddeb preset list|info|apply`: applies `/usr/share/olddeb/presets/*.conf`
+  (`rescue`, `writer`, `lan`).
+
+`olddeb-base`'s postinst seeds `/etc/olddeb/firewall.allowed` and depends on
+`parted`, `e2fsprogs` and `util-linux` for `persist-setup`.
+
 ## Firewall
 
 `olddeb-base` ships `/etc/olddeb/firewall.nft` and enables
-`olddeb-firewall.service`, a default-deny inbound nftables ruleset. Loopback,
-replies to outgoing connections, ICMP and DHCP client replies are allowed;
-outbound traffic is unrestricted. SSH stays closed even when the service is
-started — uncomment `tcp dport 22 accept` in the rules file and reload the
-unit. The service is enabled during the build and loaded at boot; the postinst
-never starts it, so an upgrade cannot cut an active SSH session.
+`olddeb-firewall.service`, whose `ExecStart` is `/usr/bin/olddeb firewall
+apply`: it loads the base default-deny ruleset plus every allowed service in
+one `nft` transaction. Loopback, replies to outgoing connections, ICMP and
+DHCP client replies are allowed; outbound traffic is unrestricted. Rules are
+managed with `sudo olddeb firewall allow <service|port> [--temp 30m]` /
+`deny`, or `sudo olddeb ssh on`. The service is enabled during the build and
+loaded at boot; the postinst never starts it, so an upgrade cannot cut an
+active SSH session.
+
+## Deshell additions
+
+The vendored deshell gains a memory-pressure panel indicator
+(`deshell/panel/modules/memory.py`, `deshell/meminfo.py`), a launcher command
+palette (`deshell/commands.py`; `>wifi`, `>ssh`, `>ram`, `>status`,
+`>firewall`, `>persist`, `>presets`), offline/weak-network ordering
+(`deshell/netmode.py`) and a restrained retro theme. Login shells and the MOTD
+use the matching `OLDEB // 12` style (`/etc/profile.d/olddeb-prompt.sh`).
+OldDeb Manual, Links2 and w3m launcher entries start on the local manual so
+offline mode has useful defaults. `olddeb-settings` writes the panel
+`modules_version = 2` marker that adds the memory indicator to older configs.
 
 ## What the build changes
 

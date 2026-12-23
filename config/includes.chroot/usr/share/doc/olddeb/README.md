@@ -48,6 +48,19 @@ back to a text console with Ctrl+Alt+F2. These extra launcher and menu notes
 describe the default Openbox + deshell desktop; the other desktops provide
 their own launchers, panels and menus.
 
+The deshell panel includes a **memory-pressure indicator** showing used RAM
+and the zram compression ratio. It turns amber below 20% available memory and
+red below 10% (earlyoom acts at 5%). Click it for the breakdown, the top
+memory processes and a **Free Page Cache** button.
+
+The launcher search is also a command palette: type `>` to see OldDeb commands
+(`>wifi`, `>ssh`, `>ram`, `>status`, `>firewall`, `>persist`, `>presets`).
+Without a default route the launcher shows **OFFLINE**, hides online-only
+entries such as the app store and browsers, and puts the OldDeb Manual, Links2
+and w3m first (their launcher entries start on the local copy of this manual).
+On a weak Wi-Fi link they move to the top instead of being hidden. The console
+prompt and MOTD use a restrained retro `OLDEB // 12` style.
+
 The default file manager is **PCManFM**: open it from the launcher or run
 `pcmanfm`. It is a small GTK file manager that stays usable on 256–512 MB.
 From 12.4.5 the desktop also installs the helpers PCManFM needs, so the usual
@@ -120,16 +133,67 @@ sudo wifi-connect "SSID" "password"
 sudo systemctl start ssh        # SSH is installed but off by default
 ```
 
+## Control center: `olddeb`
+
+`olddeb` is a small static binary (amd64 and i386, no runtime dependencies)
+that gives the console a single control center:
+
+```sh
+olddeb                    # interactive dashboard (TUI on a terminal)
+olddeb status [--json]    # architecture, memory/zram, firewall, persistence
+olddeb mem                # memory details and top processes
+sudo olddeb mem drop      # drop clean page cache (safe)
+olddeb firewall list      # base default-deny rules, persistent and temporary allows
+sudo olddeb firewall allow ssh --temp 30m
+sudo olddeb firewall allow http
+sudo olddeb firewall deny ssh
+olddeb ssh status         # or: sudo olddeb ssh on | off
+sudo olddeb persist-setup
+olddeb preset list
+```
+
+The dashboard shows the architecture (i386/amd64, SSE2), zram compression,
+allowed firewall ports and the persistence mode. Up/Down or `j`/`k` select a
+service, Enter toggles its persistent firewall allow, `d` drops page cache, `s`
+toggles SSH, `r` refreshes and `p` starts `persist-setup`. Read-only views work
+as any user; changes need root (`sudo` or `pkexec olddeb`). Without a terminal
+`olddeb` prints the plain status text.
+
 ## Firewall
 
 Inbound connections are denied by default by `olddeb-firewall` (nftables).
-Loopback, replies to outgoing connections, ping and DHCP are allowed. SSH stays
-closed even after `systemctl start ssh`; to allow it, uncomment the
-`tcp dport 22 accept` line in `/etc/olddeb/firewall.nft`, then:
+Loopback, replies to outgoing connections, ping and DHCP are allowed. SSH is
+installed but off, and stays closed until you allow it:
 
 ```sh
-sudo systemctl reload olddeb-firewall
+sudo olddeb ssh on                        # allow tcp/22 and start sshd
+# or in two steps:
+sudo olddeb firewall allow ssh            # persistent allow for tcp/22
+sudo systemctl start ssh
 ```
+
+`sudo olddeb firewall allow <service|port> [--temp 30m]` also accepts the
+named services `http`, `https`, `dns`, `mdns`, `samba`, `cups`, `rsync`, `vnc`
+and `rdp`, or raw ports such as `22`, `tcp/8080` or `udp/5353`. Persistent
+rules live in `/etc/olddeb/firewall.allowed` and temporary rules in
+`/run/olddeb-firewall.temp` (they expire on their own). `olddeb firewall list`
+shows both, `sudo olddeb firewall deny <target>` removes them, and
+`sudo systemctl reload olddeb-firewall` re-applies the ruleset. The base file
+`/etc/olddeb/firewall.nft` stays the default-deny ruleset and normally needs
+no edits.
+
+## Presets
+
+Hardware-revival presets are small files in `/usr/share/olddeb/presets/`.
+`olddeb preset list` shows them, `olddeb preset info <name>` explains the
+packages, services and firewall rules, and `sudo olddeb preset apply <name>`
+applies one (`--dry-run` only prints the plan):
+
+| Preset | For | Includes |
+|---|---|---|
+| `rescue` | failing disks and rescue work | smartmontools, testdisk, gddrescue, memtester, stress-ng, sleuthkit, cryptsetup, ntfs-3g, dosfstools, e2fsprogs, xfsprogs, btrfs-progs, exfatprogs, rsync |
+| `writer` | minimal terminal, writing and retro development | wordgrinder, neovim, vim, tmux, mc, calcurse, newsboat, tig, git, gcc, make, gdb, python3, minicom, picocom, frotz |
+| `lan` | home LAN node | Samba, CUPS, Avahi, rsync; enables `smbd`, `nmbd`, `avahi-daemon` and `cups`; allows `ssh`, `samba`, `cups` and `mdns` through the firewall |
 
 ## Updates
 
@@ -143,6 +207,21 @@ sudo apt update && sudo apt upgrade
 so use `sudo apt upgrade` (not `apt-get upgrade`) if a release adds a package
 such as PCManFM. If a newly installed application does not appear in the
 launcher, restart the desktop session: deshell scans applications at startup.
+
+The repository `Release` is signed by the OldDeb archive key:
+
+```
+OldDeb Archive Signing Key <olddeb@users.noreply.github.com>
+Fingerprint: DC18 1961 AEEF C176 D809  917A 54A9 58D0 051A 5060
+```
+
+The keyring is at `/usr/share/keyrings/olddeb-archive-keyring.gpg` and
+`/etc/apt/sources.list.d/olddeb.list` uses
+`deb [signed-by=/usr/share/keyrings/olddeb-archive-keyring.gpg] https://qqqqr250.github.io/olddeb/repo ./`.
+Check the installed key with
+`gpg --show-keys --with-fingerprint /usr/share/keyrings/olddeb-archive-keyring.gpg`;
+a copy is also published in the repository directory. On older systems run
+`sudo olddeb-enable-repo` once to rewrite the sources line with `signed-by`.
 
 Upgrading a live session runs in RAM: the 12.4.6 language packages install
 about 750 MB, so give the live session about 2.5 GB. On an installed system the
@@ -189,7 +268,18 @@ them, so this step needs network access on older media.
 ## Persistence
 
 Create an ext4 partition labelled `persistence` with `/ union` in
-`persistence.conf`. The command line already contains `persistence`.
+`persistence.conf`; the command line already contains `persistence`, so
+changes under `/` survive reboots. On the live medium you can let `olddeb`
+prepare a USB stick or spare partition for you:
+
+```sh
+sudo olddeb persist-setup          # pick a device; formats it ext4 as 'persistence'
+olddeb status                      # shows Persistence: active after a reboot
+```
+
+It erases the chosen device, writes `/persistence.conf`, and asks you to
+reboot. `--device /dev/sdX` selects a device directly and `--dry-run` only
+prints the plan.
 
 ## Fetch
 
@@ -210,7 +300,9 @@ fetch
 ## Low-RAM machines
 
 zram (50 %, zstd), earlyoom and volatile journald are enabled. Check with
-`sudo zramctl ; free -h`.
+`sudo zramctl ; free -h`, the **memory indicator** on the deshell panel, or
+`olddeb mem` (`sudo olddeb mem drop` frees clean page cache when memory is
+tight).
 
 ## More
 

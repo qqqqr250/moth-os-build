@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=OldDeb Manual
+GenericName=Offline guide
+Comment=Read the OldDeb guide without a network connection
+Exec=xterm -fa Monospace -fs 11 -T "OldDeb Manual" -e less /usr/share/doc/olddeb/README.md
+Icon=help-browser
+Terminal=false
+Categories=Documentation;System;
+Keywords=manual;docs;help;readme;offline;guide;olddeb;

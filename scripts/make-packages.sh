@@ -59,7 +59,10 @@ build() {
     find "$root" -type f -exec chmod 0644 {} +
     local f
     for f in usr/bin/deshell usr/bin/olddeb-enable-repo \
-             usr/bin/fetch usr/lib/olddeb/fetch/fetch-amd64 \
+             usr/bin/olddeb usr/bin/fetch \
+             usr/lib/olddeb/olddeb/olddeb-amd64 \
+             usr/lib/olddeb/olddeb/olddeb-i386 \
+             usr/lib/olddeb/fetch/fetch-amd64 \
              usr/lib/olddeb/fetch/fetch-i386 \
              usr/lib/olddeb/install-helium etc/X11/xinit/xinitrc \
              usr/lib/olddeb/write-live-motd \
@@ -101,6 +104,7 @@ build() {
 # other packages; olddeb-base's postinst edits them instead of shipping them.
 add olddeb-base \
     etc/olddeb/firewall.nft \
+    etc/profile.d/olddeb-prompt.sh \
     etc/sysctl.d/99-olddeb-lowram.conf \
     etc/systemd/journald.conf.d/olddeb.conf \
     etc/systemd/system/dhcpcd.service \
@@ -110,6 +114,7 @@ add olddeb-base \
     usr/bin/olddeb-language \
     usr/local/sbin/install-to-disk \
     usr/local/sbin/wifi-connect \
+    usr/share/olddeb/presets \
     usr/share/doc/olddeb/README.md
 # fetch lives in olddeb-base so a normal `apt upgrade` delivers it. Both
 # static builds are shipped and usr/bin/fetch selects the matching one.
@@ -119,6 +124,15 @@ put olddeb-base 0755 "$ROOT/.cache/fetch/fetch-amd64" \
     usr/lib/olddeb/fetch/fetch-amd64
 put olddeb-base 0755 "$ROOT/.cache/fetch/fetch-i386" \
     usr/lib/olddeb/fetch/fetch-i386
+# olddeb (the control center) follows the same pattern: static Rust builds
+# for both architectures in an Architecture: all package, selected at run time.
+OLDEB_VERSION="$VERSION" BINOUT="$ROOT/.cache/olddeb-tool" \
+    "$ROOT/scripts/build-olddeb-tool.sh"
+put olddeb-base 0755 "$PKG/olddeb-base/olddeb" usr/bin/olddeb
+put olddeb-base 0755 "$ROOT/.cache/olddeb-tool/olddeb-amd64" \
+    usr/lib/olddeb/olddeb/olddeb-amd64
+put olddeb-base 0755 "$ROOT/.cache/olddeb-tool/olddeb-i386" \
+    usr/lib/olddeb/olddeb/olddeb-i386
 put olddeb-base 0644 "$PKG/olddeb-fetch/olddeb-logo.txt" etc/fetch/logo.txt
 put olddeb-base 0644 "$PKG/olddeb-fetch/upstream/LICENSE" \
     usr/share/doc/olddeb-base/fetch/LICENSE
@@ -126,7 +140,7 @@ put olddeb-base 0644 "$PKG/olddeb-fetch/upstream/README.md" \
     usr/share/doc/olddeb-base/fetch/README.md
 stage_common olddeb-base
 build olddeb-base all \
-    "zram-tools, earlyoom, dhcpcd-base, nftables, systemd, ca-certificates, whiptail, locales-all"
+    "zram-tools, earlyoom, dhcpcd-base, nftables, systemd, ca-certificates, whiptail, locales-all, parted, e2fsprogs, util-linux"
 
 # ---- olddeb-desktop -------------------------------------------------------
 add olddeb-desktop \
@@ -147,6 +161,9 @@ add olddeb-desktop \
     usr/share/applications/olddeb-terminal.desktop \
     usr/share/applications/olddeb-settings.desktop \
     usr/share/applications/olddeb-store.desktop \
+    usr/share/applications/olddeb-manual.desktop \
+    usr/share/applications/olddeb-links2.desktop \
+    usr/share/applications/olddeb-w3m.desktop \
     usr/share/icons/hicolor/scalable/apps/olddeb-settings.svg \
     usr/share/icons/hicolor/scalable/apps/olddeb-store.svg \
     usr/share/doc/deshell
@@ -157,7 +174,7 @@ stage_common olddeb-desktop
 put olddeb-desktop 0644 "$INCLUDES/etc/X11/xinit/xinitrc" \
     usr/share/olddeb/xinitrc
 build olddeb-desktop all \
-    "xserver-xorg, xserver-xorg-legacy, xinit, x11-xserver-utils, x11-utils, xterm, openbox, menu, desktop-file-utils, adwaita-icon-theme, librsvg2-common, fonts-dejavu-core, fonts-noto-core, fonts-noto-ui-core, fonts-noto-cjk, fonts-noto-color-emoji, fonts-noto-mono, xfonts-base, libgl1-mesa-dri, dbus-user-session, python3-gi, python3-cairo, python3-gi-cairo, gir1.2-gtk-3.0, gir1.2-wnck-3.0, gir1.2-pango-1.0, locales-all, ibus, ibus-gtk, ibus-gtk3, ibus-m17n, ibus-libpinyin, ibus-anthy, ibus-hangul, ibus-table, im-config, xdg-utils, pcmanfm, gvfs, gvfs-backends, gvfs-fuse, lxpolkit, policykit-1, xarchiver, p7zip-full, xdg-user-dirs, systemd-timesyncd"
+    "xserver-xorg, xserver-xorg-legacy, xinit, x11-xserver-utils, x11-utils, xterm, links2, w3m, less, openbox, menu, desktop-file-utils, adwaita-icon-theme, librsvg2-common, fonts-dejavu-core, fonts-noto-core, fonts-noto-ui-core, fonts-noto-cjk, fonts-noto-color-emoji, fonts-noto-mono, xfonts-base, libgl1-mesa-dri, dbus-user-session, python3-gi, python3-cairo, python3-gi-cairo, gir1.2-gtk-3.0, gir1.2-wnck-3.0, gir1.2-pango-1.0, locales-all, ibus, ibus-gtk, ibus-gtk3, ibus-m17n, ibus-libpinyin, ibus-anthy, ibus-hangul, ibus-table, im-config, xdg-utils, pcmanfm, gvfs, gvfs-backends, gvfs-fuse, lxpolkit, policykit-1, xarchiver, p7zip-full, xdg-user-dirs, systemd-timesyncd"
 
 # ---- olddeb-browser (amd64: Helium, i386: Firefox ESR) --------------------
 add olddeb-browser usr/bin/helium
@@ -176,6 +193,8 @@ stage_common olddeb-browser
 build olddeb-browser i386 "firefox-esr, xdg-utils"
 
 # ---- olddeb-repo ----------------------------------------------------------
+put olddeb-repo 0644 "$PKG/olddeb-repo/olddeb-archive-keyring.gpg" \
+    usr/share/keyrings/olddeb-archive-keyring.gpg
 put olddeb-repo 0644 "$PKG/olddeb-repo/olddeb.list" \
     etc/apt/sources.list.d/olddeb.list
 put olddeb-repo 0755 "$PKG/olddeb-repo/olddeb-enable-repo" \

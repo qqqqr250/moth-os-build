@@ -114,17 +114,19 @@ esac
 
 cat > "$MNT/etc/motd" <<EOF
 
-  OldDeb 12 (bookworm)
-  --------------------
+  OLDEB // 12 (bookworm)
+  ======================
 
   Desktop:           Openbox + deshell
   Session:           starts automatically on tty1 (Ctrl+Alt+F2 for a console)
   Browser:           $BROWSER_NAME
-  Network status:    ip -br a ; cat /etc/resolv.conf
-  SSH (disabled):    sudo systemctl start ssh
-  Firewall:          default-deny inbound (olddeb-firewall)
-  Low-RAM status:    sudo zramctl ; free -h
+  Network:           ip -br a ; cat /etc/resolv.conf
+  SSH:               disabled (sudo olddeb ssh on)
+  Firewall:          default-deny inbound (olddeb firewall list)
+  Low-RAM status:    olddeb mem     (or: sudo zramctl ; free -h)
   Updates:           sudo apt update && sudo apt upgrade
+  Control center:    olddeb         (sudo olddeb: firewall, ssh, persist)
+  Presets:           olddeb preset list
 
   User: user / live   (sudo asks for the password)
   Docs: /usr/share/doc/olddeb/README.md

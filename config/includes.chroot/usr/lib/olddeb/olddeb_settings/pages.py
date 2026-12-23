@@ -291,6 +291,7 @@ class AppearancePage(Page):
                     "panel": {
                         "position": position,
                         "height": int(self.height.get_value()),
+                        "modules_version": 2,
                     },
                 }
             )

@@ -11,12 +11,18 @@ if [ "$(id -u)" -ne 0 ]; then
 fi
 
 REPO="https://qqqqr250.github.io/olddeb/repo"
+KEYRING="/usr/share/keyrings/olddeb-archive-keyring.gpg"
+
+if [ ! -r "$KEYRING" ]; then
+    echo "ERROR: $KEYRING is missing; reinstall the olddeb-repo package." >&2
+    exit 1
+fi
 
 install -d /etc/apt/sources.list.d
-printf 'deb [trusted=yes] %s ./\n' "$REPO" \
+printf 'deb [signed-by=%s] %s ./\n' "$KEYRING" "$REPO" \
     > /etc/apt/sources.list.d/olddeb.list
 
-echo "OldDeb repository enabled: $REPO"
+echo "OldDeb repository enabled (signed): $REPO"
 apt-get update
 
 if [ "${1:-}" = "--install" ]; then
@@ -28,5 +34,9 @@ cat <<'EOF'
 Done. From now on OldDeb updates with:
 
   sudo apt update && sudo apt upgrade
+
+The repository is signed by the OldDeb archive key (fingerprint
+DC18 1961 AEEF C176 D809 917A 54A9 58D0 051A 5060), installed at
+/usr/share/keyrings/olddeb-archive-keyring.gpg.
 
 EOF

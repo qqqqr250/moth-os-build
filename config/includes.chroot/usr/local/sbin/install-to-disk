@@ -957,9 +957,9 @@ rm -f "$MNT/usr/share/applications/olddeb-install.desktop"
 rm -f "$MNT/etc/polkit-1/rules.d/50-olddeb-live-installer.rules"
 
 if [ "$ENABLE_SSH" = 1 ]; then
-    SSH_LINE="enabled on boot"
+    SSH_LINE="enabled on boot (sudo olddeb ssh off to close)"
 else
-    SSH_LINE="disabled (sudo systemctl start ssh)"
+    SSH_LINE="disabled (sudo olddeb ssh on)"
 fi
 if [ "$LUKS" = 1 ]; then
     ENCRYPT_LINE="LUKS (passphrase at boot)"
@@ -969,18 +969,20 @@ fi
 
 cat > "$MNT/etc/motd" <<EOF
 
-  OldDeb 12 (bookworm)
-  --------------------
+  OLDEB // 12 (bookworm)
+  ======================
 
   Desktop:           $DESKTOP_NAME
   Session:           $DESKTOP_LINE
   Browser:           $BROWSER_NAME
-  Network status:    ip -br a ; cat /etc/resolv.conf
+  Network:           ip -br a ; cat /etc/resolv.conf
   SSH:               $SSH_LINE
   Encryption:        $ENCRYPT_LINE
-  Firewall:          default-deny inbound (olddeb-firewall)
-  Low-RAM status:    sudo zramctl ; free -h
+  Firewall:          default-deny inbound (olddeb firewall list)
+  Low-RAM status:    olddeb mem     (or: sudo zramctl ; free -h)
   Updates:           sudo apt update && sudo apt upgrade
+  Control center:    olddeb         (sudo olddeb: firewall, ssh, persist)
+  Presets:           olddeb preset list
 
   User: user   (sudo asks for the password)
   Docs: /usr/share/doc/olddeb/README.md

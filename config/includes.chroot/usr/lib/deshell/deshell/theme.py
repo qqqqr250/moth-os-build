@@ -59,9 +59,11 @@ CSS_TEMPLATE = """\
 }}
 
 .ws-pill {{
+    font-family: "DejaVu Sans Mono";
     font-size: 9pt;
     font-weight: 600;
-    padding: 1px 9px;
+    padding: 1px 8px;
+    border-radius: 2px;
     color: {muted};
 }}
 
@@ -84,22 +86,24 @@ CSS_TEMPLATE = """\
 
 #clock {{
     color: {foreground};
+    font-family: "DejaVu Sans Mono";
+    font-size: 9.5pt;
     font-weight: 500;
 }}
 
 #launcher {{
     /* Opaque rather than translucent: without a blur-behind compositor,
        alpha here only leaks hard window edges through the card. */
-    background-color: #181a20;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 16px;
+    background-color: #14161b;
+    border: 1px solid {accent_dim};
+    border-radius: 6px;
 }}
 
 .launcher-entry {{
     background-color: rgba(255, 255, 255, 0.06);
     background-image: none;
     border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 10px;
+    border-radius: 4px;
     padding: 8px 12px;
     color: {foreground};
     min-height: 0;
@@ -110,7 +114,8 @@ CSS_TEMPLATE = """\
 }}
 
 .launcher-item {{
-    border-radius: 12px;
+    border: 1px solid transparent;
+    border-radius: 4px;
     padding: 8px 4px;
 }}
 
@@ -120,6 +125,7 @@ CSS_TEMPLATE = """\
 
 .launcher-item:selected {{
     background-color: {accent_soft};
+    border-color: {accent_dim};
 }}
 
 .launcher-label {{
@@ -133,6 +139,56 @@ CSS_TEMPLATE = """\
     padding: 10px 4px;
 }}
 
+/* Restrained retro labels: monospace, wide tracking, amber for warnings. */
+.launcher-brand {{
+    font-family: "DejaVu Sans Mono";
+    font-size: 9pt;
+    color: {accent};
+}}
+
+.launcher-mode {{
+    font-family: "DejaVu Sans Mono";
+    font-size: 9pt;
+    color: {muted};
+}}
+
+.launcher-mode.weak,
+.launcher-mode.offline {{
+    color: #e0af68;
+}}
+
+.launcher-hint {{
+    color: {muted};
+    font-size: 9pt;
+    padding: 0 2px;
+}}
+
+.launcher-cmds {{
+    background-color: transparent;
+}}
+
+.launcher-cmd-row {{
+    border: 1px solid transparent;
+    border-radius: 4px;
+    padding: 6px 8px;
+}}
+
+.launcher-cmd-row:selected {{
+    background-color: {accent_soft};
+    border-color: {accent_dim};
+}}
+
+.launcher-cmd-title {{
+    font-family: "DejaVu Sans Mono";
+    font-size: 10pt;
+    color: {foreground};
+}}
+
+.launcher-cmd-detail {{
+    font-size: 9pt;
+    color: {muted};
+}}
+
 /* Status indicators: battery, volume and the power button. */
 .indicator {{
     padding: 0 6px;
@@ -140,7 +196,22 @@ CSS_TEMPLATE = """\
 }}
 
 .indicator-value {{
+    font-family: "DejaVu Sans Mono";
     font-size: 9pt;
+    color: {foreground};
+}}
+
+#memory-button.memory-warn {{
+    color: #e0af68;
+}}
+
+#memory-button.memory-hot {{
+    color: #f7768e;
+}}
+
+.memory-proc {{
+    font-family: "DejaVu Sans Mono";
+    font-size: 8.5pt;
     color: {foreground};
 }}
 
@@ -157,10 +228,16 @@ CSS_TEMPLATE = """\
 }}
 
 .popup-card {{
-    background-color: #181a20;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 12px;
+    background-color: #14161b;
+    border: 1px solid {accent_dim};
+    border-radius: 6px;
     padding: 10px;
+}}
+
+.popup-title {{
+    font-family: "DejaVu Sans Mono";
+    font-size: 9pt;
+    color: {accent};
 }}
 
 .popup-card button {{
@@ -293,6 +370,7 @@ def _rgba(hex_colour: str, alpha: float) -> str:
 def build_css(theme: ThemeConfig) -> str:
     return CSS_TEMPLATE.format(
         accent=theme.accent,
+        accent_dim=_rgba(theme.accent, 0.38),
         accent_soft=_rgba(theme.accent, 0.20),
         accent_weak=_rgba(theme.accent, 0.14),
         background=theme.background,

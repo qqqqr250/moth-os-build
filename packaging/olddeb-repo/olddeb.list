@@ -1,1 +1,1 @@
-deb [trusted=yes] https://qqqqr250.github.io/olddeb/repo ./
+deb [signed-by=/usr/share/keyrings/olddeb-archive-keyring.gpg] https://qqqqr250.github.io/olddeb/repo ./

@@ -1,11 +1,23 @@
 #!/bin/bash
-# Turn repo/*.deb into a flat apt repository (Packages + Release).
+# Turn repo/*.deb into a signed flat apt repository:
+# Packages, Packages.gz, Release, Release.gpg and InRelease.
 #
 # Usage: ./scripts/make-repo.sh
+#
+# Signing key selection:
+#   OLDEB_GPG_KEY=<keyid|fingerprint>  use that secret key
+#   (unset)                            look up "OldDeb Archive Signing Key"
+#   OLDEB_SKIP_SIGN=1                  unsigned local test repository only
+#
+# If packaging/olddeb-repo/olddeb-archive-keyring.gpg is present the Release
+# must be signed by the matching key; the script verifies InRelease with gpgv
+# and copies the public keyring next to Release for publishing.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 REPO="${REPO:-$ROOT/repo}"
+KEYRING="$ROOT/packaging/olddeb-repo/olddeb-archive-keyring.gpg"
+GPG="${GPG:-gpg}"
 
 [ -d "$REPO" ] || {
     echo "ERROR: $REPO not found; run scripts/make-packages.sh first" >&2
@@ -13,7 +25,7 @@ REPO="${REPO:-$ROOT/repo}"
 }
 
 cd "$REPO"
-rm -f Packages Packages.gz Release InRelease Release.gpg
+rm -f Packages Packages.gz Release Release.gpg InRelease Release.tmp
 
 dpkg-scanpackages -m . /dev/null > Packages
 gzip -9c Packages > Packages.gz
@@ -28,7 +40,59 @@ apt-ftparchive \
     release . > Release.tmp
 mv Release.tmp Release
 
+# ---- sign -------------------------------------------------------------------
+SIGN_KEY="${OLDEB_GPG_KEY:-}"
+if [ -z "$SIGN_KEY" ] && command -v "$GPG" >/dev/null 2>&1; then
+    SIGN_KEY="$("$GPG" --batch --with-colons --list-secret-keys \
+        'OldDeb Archive Signing Key' 2>/dev/null |
+        awk -F: '$1 == "fpr" { print $10; exit }')" || true
+fi
+
+if [ "${OLDEB_SKIP_SIGN:-0}" = "1" ]; then
+    echo "WARNING: OLDEB_SKIP_SIGN=1 is set; Release is NOT signed." >&2
+    rm -f Release.gpg InRelease
+elif [ -n "$SIGN_KEY" ]; then
+    "$GPG" --batch --yes --local-user "$SIGN_KEY" \
+        --digest-algo SHA256 --armor --detach-sign \
+        --output Release.gpg Release
+    "$GPG" --batch --yes --local-user "$SIGN_KEY" \
+        --digest-algo SHA256 --clearsign \
+        --output InRelease Release
+    if command -v gpgv >/dev/null 2>&1 && [ -r "$KEYRING" ]; then
+        if ! gpgv --keyring "$KEYRING" InRelease >/dev/null 2>&1; then
+            echo "ERROR: InRelease does not verify with $KEYRING." >&2
+            echo "       The signing key and packaging/olddeb-repo/olddeb-archive-keyring.gpg must match." >&2
+            exit 1
+        fi
+    fi
+    echo "Signed Release with key $SIGN_KEY"
+else
+    if [ -e "$KEYRING" ]; then
+        cat >&2 <<EOF
+ERROR: $KEYRING exists, so the repository must be signed, but no secret
+signing key was found. Import the OldDeb archive key (or set OLDEB_GPG_KEY).
+For a throwaway unsigned test repository set OLDEB_SKIP_SIGN=1.
+EOF
+        exit 1
+    fi
+    echo "WARNING: no signing key found; writing an unsigned Release." >&2
+fi
+
+# Publish the public keyring next to Release so downloads can be verified.
+if [ -r "$KEYRING" ]; then
+    cp "$KEYRING" olddeb-archive-keyring.gpg
+    if command -v "$GPG" >/dev/null 2>&1; then
+        KEY_FPR="$("$GPG" --batch --with-colons --show-keys "$KEYRING" 2>/dev/null |
+            awk -F: '$1 == "fpr" { print $10; exit }')" || true
+        if [ -n "$KEY_FPR" ]; then
+            "$GPG" --batch --armor --export "$KEY_FPR" \
+                > olddeb-archive-keyring.asc
+        fi
+    fi
+fi
+
 echo "Repository: $REPO"
 grep -E '^(Package|Version|Architecture):' Packages | paste - - - | sed 's/^/  /'
 echo
-ls -lh Packages Packages.gz Release
+ls -lh Packages Packages.gz Release InRelease Release.gpg \
+    olddeb-archive-keyring.gpg 2>/dev/null || true

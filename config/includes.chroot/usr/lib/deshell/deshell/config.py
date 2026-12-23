@@ -23,10 +23,11 @@ class PanelConfig:
     position: str = "top"  # "top" or "bottom"
     height: int = 34
     margin: int = 0  # outer gap; 0 means edge to edge
+    modules_version: int = 2  # 2 added the memory indicator to the right side
     left: list[str] = field(default_factory=lambda: ["launcher", "workspaces"])
     center: list[str] = field(default_factory=lambda: ["tasklist"])
     right: list[str] = field(
-        default_factory=lambda: ["volume", "battery", "tray", "clock", "power"]
+        default_factory=lambda: ["volume", "memory", "battery", "tray", "clock", "power"]
     )
 
 
@@ -81,9 +82,10 @@ DEFAULT_TOML = """\
 position = "top"      # "top" or "bottom"
 height = 34
 margin = 0
+modules_version = 2
 left = ["launcher", "workspaces"]
 center = ["tasklist"]
-right = ["volume", "battery", "tray", "clock", "power"]
+right = ["volume", "memory", "battery", "tray", "clock", "power"]
 
 [theme]
 accent = "#7aa2f7"
@@ -143,11 +145,23 @@ def load_config(path: str | os.PathLike | None = None) -> ShellConfig:
     """Load config, writing defaults when no file exists yet."""
     target = Path(path) if path else DEFAULT_PATH
     cfg = ShellConfig()
+    loaded: dict = {}
+    old_panel = False
 
     if target.exists():
         try:
             with target.open("rb") as fh:
-                _merge(cfg, tomllib.load(fh))
+                loaded = tomllib.load(fh)
+            panel_data = loaded.get("panel")
+            version = (
+                panel_data.get("modules_version", 1)
+                if isinstance(panel_data, dict)
+                else 2
+            )
+            old_panel = isinstance(panel_data, dict) and (
+                not isinstance(version, int) or version < 2
+            )
+            _merge(cfg, loaded)
         except (OSError, tomllib.TOMLDecodeError) as exc:
             log.error("could not read %s: %s (using defaults)", target, exc)
     else:
@@ -157,6 +171,15 @@ def load_config(path: str | os.PathLike | None = None) -> ShellConfig:
             log.info("wrote default config to %s", target)
         except OSError as exc:
             log.warning("could not write default config to %s: %s", target, exc)
+
+    # Configs written before 12.5.0 have no memory indicator on the right side.
+    # Add it once, next to volume/battery, without forcing it back later.
+    if old_panel and "memory" not in cfg.panel.right:
+        right = list(cfg.panel.right)
+        position = right.index("volume") + 1 if "volume" in right else len(right)
+        right.insert(position, "memory")
+        cfg.panel.right = right
+    cfg.panel.modules_version = 2
 
     _validate(cfg)
     return cfg

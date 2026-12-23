@@ -12,8 +12,8 @@ RemainAfterExit=yes
 StandardInput=null
 ProtectSystem=full
 ProtectHome=true
-ExecStart=/usr/sbin/nft -f /etc/olddeb/firewall.nft
-ExecReload=/usr/sbin/nft -f /etc/olddeb/firewall.nft
+ExecStart=/usr/bin/olddeb firewall apply
+ExecReload=/usr/bin/olddeb firewall apply
 ExecStop=/usr/sbin/nft flush ruleset
 
 [Install]

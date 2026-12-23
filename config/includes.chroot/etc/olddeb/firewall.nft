@@ -2,10 +2,21 @@
 #
 # OldDeb default firewall: drop new inbound connections, allow replies.
 #
-# Loaded by olddeb-firewall.service at boot. To allow SSH:
-#   1. uncomment the "tcp dport 22 accept" line below
-#   2. sudo systemctl reload olddeb-firewall
-#   3. sudo systemctl start ssh
+# Loaded by olddeb-firewall.service at boot (ExecStart=olddeb firewall apply).
+# To allow inbound services, use the olddeb control tool instead of editing
+# this file:
+#
+#   sudo olddeb firewall allow ssh            # persistent until denied
+#   sudo olddeb firewall allow ssh --temp 30m # temporary, expires on its own
+#   sudo olddeb firewall allow http
+#   sudo olddeb firewall list
+#   sudo olddeb firewall deny ssh
+#   sudo olddeb ssh on                        # allow tcp/22 and start sshd
+#
+# Named services: ssh http https dns mdns samba cups rsync vnc rdp
+# Raw ports work too: 22, tcp/8080, udp/5353. Persistent rules are stored in
+# /etc/olddeb/firewall.allowed, temporary ones in /run/olddeb-firewall.temp;
+# the service appends them to the rules below in a single nft transaction.
 #
 # Outbound traffic is unrestricted. Loopback, replies to outgoing
 # connections, ICMP (ping, IPv6 neighbour discovery) and DHCP client

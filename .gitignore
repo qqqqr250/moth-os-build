@@ -9,3 +9,7 @@ probe-*.txt
 
 # vendored Python bytecode is never shipped
 config/includes.chroot/usr/lib/deshell/**/__pycache__/
+
+# Rust control-center build outputs
+tools/olddeb/target/
+tools/olddeb/Cargo.lock
