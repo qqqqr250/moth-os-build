@@ -1,0 +1,4 @@
+#!/bin/sh
+# MOTH OS: become a home LAN node. `lamp` applies mothctl's `lan` preset
+# (SSH, Samba sharing, CUPS printing, mDNS, rsync).
+exec /usr/bin/mothctl lamp "$@"

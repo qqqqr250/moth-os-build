@@ -1,4 +1,4 @@
-# Low-RAM defaults for OldDeb
+# Low-RAM defaults for MOTH OS
 
 # zram swap: half of RAM, zstd-compressed
 ALGO=zstd

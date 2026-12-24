@@ -1,5 +1,5 @@
 #!/bin/bash
-# Install the host packages needed to build and test OldDeb.
+# Install the host packages needed to build and test MOTH OS.
 set -euo pipefail
 
 if [ "$(id -u)" -ne 0 ]; then
@@ -15,7 +15,7 @@ apt-get install -y --no-install-recommends \
     qemu-system-x86 zstd xz-utils curl ca-certificates rsync whiptail \
     debian-archive-keyring build-essential binutils gnupg
 
-# The static `olddeb` control-center binary is cross-built for amd64 and i386
+# The static `mothctl` control-center binary is cross-built for amd64 and i386
 # with Rust + musl. Bookworm's packaged rustc is too old for the code, so use
 # rustup installed under /usr/local (seed below). python3 is needed by the
 # build's deshell tests.
@@ -31,7 +31,7 @@ fi
 if command -v rustup >/dev/null 2>&1; then
     rustup target add x86_64-unknown-linux-musl i686-unknown-linux-musl
 else
-    echo "WARNING: rustup is not available; scripts/build-olddeb-tool.sh will need it." >&2
+    echo "WARNING: rustup is not available; scripts/build-mothctl.sh will need it." >&2
 fi
 
 echo

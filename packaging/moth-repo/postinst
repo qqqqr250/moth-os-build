@@ -1,0 +1,15 @@
+#!/bin/sh
+set -e
+
+# Drop leftovers from the OldDeb 12 repository layout. The old package is
+# replaced by olddeb-repo 13.0.0 -> moth-repo; this handles hand-configured
+# or locally modified copies too.
+rm -f /etc/apt/sources.list.d/olddeb.list
+rm -f /usr/share/keyrings/olddeb-archive-keyring.gpg
+
+# Refresh the package lists so the repository is usable immediately.
+if command -v apt-get >/dev/null 2>&1; then
+    apt-get update -o Acquire::Retries=3 >/dev/null 2>&1 || true
+fi
+
+exit 0

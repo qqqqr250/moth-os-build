@@ -94,7 +94,7 @@ CSS_TEMPLATE = """\
 #launcher {{
     /* Opaque rather than translucent: without a blur-behind compositor,
        alpha here only leaks hard window edges through the card. */
-    background-color: #14161b;
+    background-color: #0f1117;
     border: 1px solid {accent_dim};
     border-radius: 6px;
 }}
@@ -154,7 +154,7 @@ CSS_TEMPLATE = """\
 
 .launcher-mode.weak,
 .launcher-mode.offline {{
-    color: #e0af68;
+    color: {accent};
 }}
 
 .launcher-hint {{
@@ -202,7 +202,7 @@ CSS_TEMPLATE = """\
 }}
 
 #memory-button.memory-warn {{
-    color: #e0af68;
+    color: {accent};
 }}
 
 #memory-button.memory-hot {{
@@ -228,7 +228,7 @@ CSS_TEMPLATE = """\
 }}
 
 .popup-card {{
-    background-color: #14161b;
+    background-color: #0f1117;
     border: 1px solid {accent_dim};
     border-radius: 6px;
     padding: 10px;
@@ -289,7 +289,7 @@ CSS_TEMPLATE = """\
 }}
 
 .notification-card {{
-    background-color: #1c1e26;
+    background-color: #151824;
     border: 1px solid rgba(255, 255, 255, 0.10);
     border-radius: 14px;
     padding: 12px 14px;
@@ -348,10 +348,40 @@ CSS_TEMPLATE = """\
 .notification-action:hover {{
     background-color: {accent_soft};
 }}
+
+/* Dim / Low-Power mode: darker bar, dimmer indicators, amber pill on the
+   toggle itself. Toggled by the dim panel module or `mothctl dim`. */
+#panel.dim {{
+    background-color: rgba(7, 8, 11, 0.94);
+    border-color: rgba(255, 255, 255, 0.05);
+}}
+
+#panel.dim #clock,
+#panel.dim .indicator-value,
+#panel.dim .ws-pill {{
+    color: {muted};
+}}
+
+#panel.dim .panel-button:hover {{
+    background-color: rgba(255, 180, 84, 0.08);
+}}
+
+#dim-button {{
+    padding: 3px 6px;
+}}
+
+#dim-button.dim-on {{
+    color: #0e1016;
+    background-color: {accent};
+}}
+
+#dim-button.dim-on:hover {{
+    background-color: {accent};
+}}
 """
 
 
-def parse_colour(hex_colour: str, fallback: tuple[int, int, int] = (122, 162, 247)) -> tuple[int, int, int]:
+def parse_colour(hex_colour: str, fallback: tuple[int, int, int] = (255, 180, 84)) -> tuple[int, int, int]:
     """Turn ``#rrggbb`` or ``#rgb`` into an ``(r, g, b)`` tuple of 0-255 ints."""
     value = (hex_colour or "").lstrip("#")
     if len(value) == 3:

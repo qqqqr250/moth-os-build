@@ -1,0 +1,33 @@
+#!/bin/sh
+# Write the live-session MOTD. Called by the branding hook and again after the
+# update packages are installed, because moth-base's postinst writes the
+# installed-system MOTD.
+set -e
+
+case "$(dpkg --print-architecture)" in
+    amd64) BROWSER_NAME="Helium" ;;
+    i386)  BROWSER_NAME="Firefox ESR" ;;
+    *)     BROWSER_NAME="none" ;;
+esac
+
+cat > /etc/motd <<EOF
+
+  MOTH OS // 13 (bookworm) // live
+  ================================
+
+  Desktop:           startx   (Openbox + deshell, needs 512 MB RAM)
+  Browser:           $BROWSER_NAME
+  Install to disk:   sudo install-to-disk
+  Wi-Fi:             sudo wifi-connect "SSID" "password"
+  Network status:    ip -br a ; cat /etc/resolv.conf
+  SSH:               disabled (sudo mothctl ssh on)
+  Firewall:          default-deny inbound (mothctl firewall list)
+  Low-RAM status:    mothctl mem     (or: sudo zramctl ; free -h)
+  Dim / Low-Power:   mothctl dim toggle   (or the panel dim button)
+  Control center:    mothctl        (sudo mothctl: firewall, ssh, cocoon, lamp)
+  Presets:           mothctl preset list
+
+  Live user: user / live   (passwordless sudo)
+  Docs:      /usr/share/doc/moth/README.md
+
+EOF

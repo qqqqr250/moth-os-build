@@ -3,12 +3,12 @@ set -e
 
 # --- identity ---
 cat > /usr/lib/os-release <<'EOF'
-PRETTY_NAME="OldDeb 12 (bookworm)"
-NAME="OldDeb"
-VERSION_ID="12"
-VERSION="12 (bookworm)"
+PRETTY_NAME="MOTH OS 13 (bookworm)"
+NAME="MOTH OS"
+VERSION_ID="13"
+VERSION="13 (bookworm)"
 VERSION_CODENAME=bookworm
-ID=olddeb
+ID=moth
 ID_LIKE=debian
 ANSI_COLOR="0;34"
 HOME_URL="https://qqqqr250.github.io/olddeb/"
@@ -16,11 +16,11 @@ EOF
 ln -sf ../usr/lib/os-release /etc/os-release
 
 cat > /etc/issue <<'EOF'
-OldDeb 12 (bookworm)  \n  \l
+MOTH OS 13 (bookworm)  \n  \l
 EOF
 
-chmod 0755 /usr/lib/olddeb/write-live-motd
-/usr/lib/olddeb/write-live-motd
+chmod 0755 /usr/lib/moth/write-live-motd
+/usr/lib/moth/write-live-motd
 
 # --- timezone / locale / keyboard ---
 ln -sf /usr/share/zoneinfo/UTC /etc/localtime
@@ -44,9 +44,9 @@ BACKSPACE="guess"
 EOF
 
 # --- hostname defaults (live-config overrides from the boot command line) ---
-echo olddeb > /etc/hostname
+echo moth > /etc/hostname
 cat > /etc/hosts <<'EOF'
 127.0.0.1 localhost
-127.0.1.1 olddeb
+127.0.1.1 moth
 ::1 localhost ip6-localhost ip6-loopback
 EOF

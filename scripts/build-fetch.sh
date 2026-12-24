@@ -5,16 +5,16 @@
 # i386 machines) without depending on the build host's glibc version. The
 # i386 build uses a small sysroot prepared by scripts/setup-i386-sysroot.sh.
 #
-# The binaries are staged into olddeb-base by scripts/make-packages.sh. The
-# wrapper in packaging/olddeb-base/fetch selects the right one at run time,
-# which keeps olddeb-base Architecture: all and lets `apt upgrade` deliver
+# The binaries are staged into moth-base by scripts/make-packages.sh. The
+# wrapper in packaging/moth-base/fetch selects the right one at run time,
+# which keeps moth-base Architecture: all and lets `apt upgrade` deliver
 # fetch without adding a new package.
 #
 # Usage: ./scripts/build-fetch.sh [OUTPUT_DIR]
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SRC="$ROOT/packaging/olddeb-fetch/upstream"
+SRC="$ROOT/packaging/moth-fetch/upstream"
 BINOUT="${1:-${BINOUT:-$ROOT/.cache/fetch}}"
 SYSROOT="${I386_SYSROOT:-$ROOT/.cache/i386-sysroot}"
 UPSTREAM_VERSION="$(cat "$SRC/VERSION")"
@@ -33,7 +33,7 @@ gcc $CFLAGS "${DEFS[@]}" -DFETCH_ARCH='"x86_64"' \
     -o "$BINOUT/fetch-amd64" "$SRC/fetch.c" -lm
 strip --strip-all "$BINOUT/fetch-amd64"
 
-if [ ! -f "$SYSROOT/.olddeb-ready" ]; then
+if [ ! -f "$SYSROOT/.moth-ready" ]; then
     "$ROOT/scripts/setup-i386-sysroot.sh" "$SYSROOT"
 fi
 

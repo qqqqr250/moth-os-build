@@ -1,14 +1,13 @@
 Package: olddeb-fetch
 Version: @VERSION@
 Architecture: all
-Maintainer: OldDeb <olddeb@users.noreply.github.com>
+Maintainer: MOTH OS <olddeb@users.noreply.github.com>
 Installed-Size: @SIZE@
-Depends: olddeb-base (>= 12.4.2)
+Depends: moth-base (>= 13.0.0)
 Section: utils
 Priority: optional
 Homepage: https://github.com/qqqqr250/olddeb
 Description: fetch terminal tool (transitional package)
- fetch now ships in olddeb-base, which every OldDeb system already has, so
- a normal `apt upgrade` delivers it. This small package exists so the
- documented `apt install olddeb-fetch` command keeps working; it installs
- olddeb-base and contains no files of its own.
+ fetch ships in moth-base, which every MOTH OS system has. This
+ transitional package keeps the documented `apt install olddeb-fetch`
+ command working; it installs moth-base and contains no files of its own.

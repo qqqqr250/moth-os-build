@@ -1,17 +1,52 @@
-# OldDeb build
+# MOTH OS build
 
-Live-build source for [OldDeb 12](https://github.com/qqqqr250/olddeb): the ISO
-configuration, chroot hooks, package lists and the scripts that turn them into
-the released images.
+Live-build source for **MOTH OS 13 (飞蛾系统)**, formerly OldDeb 12:
+the ISO configuration, chroot hooks, package lists and the scripts that turn
+them into the released images.
+
+- Product repository: <https://github.com/qqqqr250/olddeb>
+- Documentation: <https://qqqqr250.github.io/olddeb/>
 
 | | |
 |---|---|
 | Distribution | Debian 12 "bookworm" |
+| Version | 13.0.0 (upgrades in place from OldDeb 12) |
 | Architectures | i386 (`linux-image-686`, non-PAE) and amd64 |
-| Boot | BIOS only — syslinux/isolinux, hybrid ISO |
+| Boot | BIOS only - syslinux/isolinux, hybrid ISO |
 | Session | CLI by default; `startx` starts Xorg + the chosen desktop (default: Openbox + deshell) |
 | Browser | Helium 0.22.6.1 (amd64), Firefox ESR (i386) |
 | Output | live ISO, raw disk image, rootfs tarball |
+
+## What MOTH OS 13 changes
+
+- **Unified "moth" look and naming.** Night/charcoal palette with moon-white
+  text and a fluorescent amber lamp accent; new MOTH logo; the console prompt,
+  MOTD, launcher, palette, boot menu and GRUB say MOTH OS 13. Internal paths
+  become `/etc/moth`, `/usr/lib/moth`, `/usr/share/moth`; packages, commands,
+  desktop entries, icons, services and Python modules are `moth*`.
+- **Dim / Low-Power mode.** Panel `dim` pill (`#panel.dim` styles), launcher
+  `>dim`, or `mothctl dim on|off|toggle|status`; one per-user flag at
+  `~/.config/moth/dim`. Slows the memory indicator's `/proc` polling and
+  dims the panel.
+- **Glow command palette.** `Super+Space` launcher, type `>`; commands now
+  take arguments: `>ssh 30m` (temporary tcp/22), `>ssh off`, `>dim on`,
+  `>cocoon init`, `>lamp --dry-run`, plus `>wifi`, `>ram`, `>status`,
+  `>firewall`, `>persist`, `>presets`.
+- **Control center `mothctl`** (static Rust, amd64 + i386): new `cocoon`
+  (grow live persistence, alias of `persist-setup`), `lamp` (apply the `lan`
+  preset), `dim`; `ssh on [--temp <duration>]`; `/usr/bin/cocoon`, `/usr/bin/lamp`
+  and an `/usr/bin/olddeb` compatibility shim.
+- **Signed APT repository + keyring package.** `moth-keyring` carries
+  `/usr/share/keyrings/moth-archive-keyring.gpg`; `moth-repo` depends on it and
+  installs `/etc/apt/sources.list.d/moth.list`. The repository URL and GPG key
+  identity are unchanged, so existing OldDeb installs verify the new release
+  and upgrade in place.
+- **Scenario metapackages and migration.** `moth-base`, `moth-desktop`,
+  `moth-browser`, `moth-keyring`, `moth-repo`, `moth-lamp`, `moth-desk`;
+  empty transitional `olddeb-base`, `olddeb-desktop`, `olddeb-browser`,
+  `olddeb-repo`, `olddeb-fetch` at 13.0.0 depend on the new packages, and
+  `moth-base`/`moth-repo` postinsts migrate `/etc/olddeb` state and the old
+  apt source/keyring.
 
 ## Build
 
@@ -26,65 +61,54 @@ sudo ./scripts/make-disk-image.sh i386
 sudo ./scripts/make-rootfs.sh i386
 ```
 
-Builds run in `/var/tmp/olddeb-build/<arch>` (outside the source tree, to avoid
+Builds run in `/var/tmp/moth-build/<arch>` (outside the source tree, to avoid
 problems with spaces in paths); the ISO lands in `out/` as
-`olddeb-<dist>-<arch>-desktop.iso`. The `v12` tag is the CLI source used for the
-[v12 release](https://github.com/qqqqr250/olddeb/releases/tag/v12); `v12.1` adds
-the desktop to the live ISOs, `v12.2` rebuilds the raw disk images and rootfs
-tarballs from the same desktop-enabled source, and `v12.3` makes Helium the
-default browser on amd64 and Firefox ESR the default on i386. 12.5.0 adds a
-GTK3 graphical installer to the live desktop: a wizard for the disk, account,
-language, options, summary and progress, still backed by the same
-`install-to-disk` engine and with the text installer on the console. The same
-series adds the static `olddeb` control center (Rust, std only, musl, for
-amd64 and i386), hardware-revival presets, a deshell memory indicator with a
-launcher `>` command palette and offline mode, and a signed apt repository.
-12.4.9
-packages expand the OldDeb Store catalogue to 218 applications; 12.4.8
-added the OldDeb Store, a GTK3 application installer with a curated
-catalogue, full-archive search and an updates page; 12.4.7 added OldDeb
-Settings, a small GTK3 control center for language and keyboard, appearance,
-display, Wi-Fi, time zone and system information; 12.4.6
-made the system fully multilingual with all Debian locales, Noto fonts and
-IBus; 12.4.5 completed PCManFM with removable media, network shares, archives,
-a PolicyKit agent and the XDG Places folders; 12.4.4 added GVFS so its Trash
-works; 12.4.3 added PCManFM as the desktop file manager; 12.4.2 added
-optional LUKS full-disk encryption to the installer and the `fetch` tool to
-`olddeb-base`. `scripts/make-packages.sh` builds them for in-place
-`apt upgrade`.
+`moth-13-<arch>-desktop.iso`. The disk image is `out/moth-13-<arch>.img.zst`
+and the rootfs tarball `out/moth-13-<arch>-rootfs.tar.zst`.
+
+The OldDeb 12.x series (releases `v12` … `v12.5.0`) built the CLI source,
+then the desktop, Helium/Firefox ESR browsers, PCManFM, languages/IBus,
+Settings, the Store, the GTK installer, low-RAM tuning, the `olddeb` control
+center, presets, the deshell memory indicator + launcher palette + offline
+mode, and the signed repository. MOTH OS 13.0.0 carries all of it forward
+under the new names and adds the features above.
 
 ## Layout
 
 ```
 config/
-  bootloaders/isolinux/   splash-free boot menu
+  bootloaders/isolinux/   splash-free boot menu ("MOTH OS 13")
   hooks/live/             chroot hooks: packages, branding, live user, cleanup
   includes.chroot/        installer, wifi-connect, services, sysctl/journald,
                           deshell (vendored 0.1.1 + local additions), xinitrc,
-                          launcher entries, presets, retro prompt
+                          launcher entries, presets, MOTH prompt
   package-lists/          installed package set
   preseed/
 packaging/
-  olddeb-base/            installer, low-RAM config, branding, fetch, olddeb (deb)
-  olddeb-desktop/         deshell + X session (deb)
-  olddeb-browser/         Helium (amd64) / Firefox ESR (i386) (deb)
-  olddeb-fetch/           vendored fetch source, logo and transitional package
-  olddeb-repo/            signed apt source, archive keyring + enable helper (deb)
+  moth-base/              installer, low-RAM config, branding, fetch, mothctl,
+                          cocoon/lamp/olddeb wrappers (deb)
+  moth-desktop/           deshell + X session (deb)
+  moth-browser/           Helium (amd64) / Firefox ESR (i386) (deb)
+  moth-keyring/           archive signing keyring (deb)
+  moth-repo/              signed apt source + enable helper (deb)
+  moth-lamp/              low-power lamp scenario metapackage
+  moth-desk/              base + desktop + browser scenario metapackage
+  moth-fetch/             vendored fetch source and logo
+  olddeb-*/               empty transitional packages (13.0.0) -> moth-*
 scripts/
   build.sh                ISO build (live-build wrapper)
   build-fetch.sh          build the static amd64/i386 fetch binaries
-  build-olddeb-tool.sh    build the static amd64/i386 olddeb control center
+  build-mothctl.sh        build the static amd64/i386 mothctl control center
   fetch-helium.sh         download/verify the pinned Helium tarball
-  make-packages.sh        build the olddeb-*.deb update packages
+  make-packages.sh        build the moth-*.deb (and transitional olddeb-*.deb)
   make-repo.sh            generate and sign the flat apt repository
   make-disk-image.sh      MBR/ext4 image with GRUB
   make-rootfs.sh          rootfs tarball
   setup-host.sh           host dependencies (including gnupg and rustup/musl)
   setup-i386-sysroot.sh   i386 sysroot for the static fetch build
   test-qemu.sh            boot an artifact in QEMU
-  probe.sh                package/name validation
 tools/
-  olddeb/                 Rust source of the olddeb control center (std only)
+  mothctl/                Rust source of the mothctl control center (std only)
 ```
 
 ## Browser
@@ -97,16 +121,16 @@ image installs Debian's `firefox-esr` instead. Both editions set the browser in
 `/etc/xdg/mimeapps.list` and `/home/user/.config/mimeapps.list`, register it as
 `x-www-browser`, and export `$BROWSER`.
 
-The download is cached in `/var/tmp/olddeb-build/cache`, so repeated builds do
+The download is cached in `/var/tmp/moth-build/cache`, so repeated builds do
 not fetch the 127 MB archive again. To bump the browser, change `VERSION` and
-`SHA256` in `scripts/fetch-helium.sh` and `packaging/olddeb-browser/install-helium`.
+`SHA256` in `scripts/fetch-helium.sh` and `packaging/moth-browser/install-helium`.
 Helium's sandbox needs unprivileged user namespaces; the amd64 image ships a
-sysctl drop-in that keeps them enabled. `links2` and `w3m` remain installed for
-text-only and low-RAM use.
+sysctl drop-in (`/etc/sysctl.d/90-moth-userns.conf`) that keeps them enabled.
+`links2` and `w3m` remain installed for text-only and low-RAM use.
 
 ## Desktop environments
 
-The console (`sudo install-to-disk`) and graphical (`olddeb-installer`)
+The console (`sudo install-to-disk`) and graphical (`moth-installer`)
 installers let you choose the desktop for the installed system. **Openbox +
 deshell** is the default and is already on the medium (no network needed).
 The other choices are installed from Debian during the install, so they need
@@ -124,22 +148,23 @@ Internet access in the live session and more disk space:
 | `gnome` | `gnome-session`, `gnome-shell`, `gnome-control-center`, `nautilus`, `gnome-terminal`, `gnome-settings-daemon`, `gnome-shell-extensions` | `gnome-session` |
 | `yami` (amd64 only) | `sway`, `xwayland`, portals (`wlr`/`gtk`), PipeWire, `kitty`, `network-manager` (masked), Yami runtime tools, plus Yami's official installer (GitHub release) | `sway` (Wayland) |
 
-The installer writes `DESKTOP=<name>` to `/etc/olddeb/desktop` on the target.
+The installer writes `DESKTOP=<name>` to `/etc/moth/desktop` on the target
+(`moth-base`'s postinst migrates an existing `/etc/olddeb/desktop`).
 `/etc/X11/xinit/xinitrc` reads that file (defaulting to `deshell` when it is
 absent) and starts the matching X session, so `startx` and the tty1 autologin
 both use the chosen desktop. Installs use `--no-install-recommends`, which
 keeps the footprint small and avoids pulling a display manager
-(lightdm/sddm/gdm3) that would replace OldDeb's tty1 autologin. If the network
+(lightdm/sddm/gdm3) that would replace MOTH OS's tty1 autologin. If the network
 or package install fails, the installer stops with an error before finishing
 the install.
 
 **Yami** is a Wayland desktop shell (https://github.com/Trendorin/yami), not
 an X11 session. It is offered on amd64 only: its prebuilt binaries need
 x86_64 and glibc 2.34+, and bookworm does not carry niri/xwayland-satellite or
-the Rust toolchain Yami would need to build there, so OldDeb runs Yami on
+the Rust toolchain Yami would need to build there, so MOTH OS runs Yami on
 `sway` instead. Selecting it installs the Debian Wayland/sway packages above,
 then runs Yami's official installer as the target user (`--no-sudo`, so
-OldDeb's dhcpcd networking and services stay in charge), installs the
+MOTH OS's dhcpcd networking and services stay in charge), installs the
 `yami-agents` portal/D-Bus files it skips without root, adds the `cliphist`
 clipboard helper as a static GitHub binary (bookworm does not package it),
 and writes a minimal `~/.config/sway/config` that starts `yami-shell
@@ -152,8 +177,9 @@ The tty1 autostart and manual session command for Yami is `sway`, not
 `startx`; `xinitrc` prints a hint if `startx` is run for Yami. After the first
 login Yami opens its first-run setup, and `yami`, `yami-shell`,
 `yami-agents` and `cliphist` live in `~/.local/bin`.
+i386 media hide and reject the `yami` choice in both installers.
 
-## Updates
+## Updates and migration
 
 The same files are also built as Debian packages, so an installed system can
 update in place instead of reinstalling:
@@ -163,151 +189,202 @@ https://qqqqr250.github.io/olddeb/repo
 ```
 
 `build.sh` runs `make-packages.sh`, stages the matching `.deb` files in the
-image, and the `0800-olddeb-packages.chroot` hook installs them. That gives the
-image dpkg ownership and `/etc/apt/sources.list.d/olddeb.list`, so:
+image (`/var/cache/moth-debs`), and the `0800-moth-packages.chroot` hook
+installs them. That gives the image dpkg ownership and
+`/etc/apt/sources.list.d/moth.list`, so:
 
 ```sh
 sudo apt update && sudo apt upgrade
 ```
 
-updates `olddeb-base`, `olddeb-desktop`, `olddeb-browser` and `olddeb-repo`
-alongside Debian. To publish a release, build the packages and regenerate the
-flat repository, then copy `repo/` to `docs/repo/` in the product repository:
+updates the `moth-*` packages alongside Debian. To publish a release, build
+the packages and regenerate the flat repository, then copy `repo/` to
+`docs/repo/` in the product repository:
 
 ```sh
-VERSION=12.5.0 ./scripts/make-packages.sh
+VERSION=13.0.0 ./scripts/make-packages.sh
 ./scripts/make-repo.sh
 ```
 
-Older installs enable the repository once with `olddeb-enable-repo --install`
-(from the `olddeb-repo` package, also attached to the release).
+Package map:
+
+| Package | Arch | Contents / role |
+|---|---|---|
+| `moth-base` | all | firewall, low-RAM config, prompt, installer, Wi-Fi helper, presets, `moth-language`, `fetch` (static amd64+i386), `mothctl` + `cocoon`/`lamp`/`olddeb` wrappers |
+| `moth-desktop` | all | deshell, MOTH Settings, Store, installer wizard, xinitrc, launcher entries, icons |
+| `moth-browser` | amd64, i386 | Helium (amd64) / Firefox ESR (i386) plus MIME defaults |
+| `moth-keyring` | all | `/usr/share/keyrings/moth-archive-keyring.gpg` |
+| `moth-repo` | all | `moth.list`, `moth-enable-repo`, `olddeb-enable-repo` shim; depends on `moth-keyring` |
+| `moth-lamp` | all | low-power scenario metapackage (`moth-base`) |
+| `moth-desk` | all | desktop scenario metapackage (`moth-base` + `moth-desktop` + `moth-browser`) |
+| `olddeb-base/desktop/browser/repo/fetch` | all | empty transitional packages at 13.0.0 depending on the matching `moth-*` package |
+
+Upgrading from OldDeb 12: the new packages use `Breaks`/`Replaces:
+olddeb-* (<< 13.0.0)` and the transitional packages keep the old names
+installable. `moth-base`'s postinst copies `/etc/olddeb/{firewall.allowed,
+firewall.nft,desktop,installed}` to `/etc/moth` (existing `/etc/moth` files
+win), and `moth-repo`'s postinst removes `/etc/apt/sources.list.d/olddeb.list`
+and `/usr/share/keyrings/olddeb-archive-keyring.gpg`. Older installs without
+the repository can install the transitional `olddeb-repo_13.0.0_all.deb` from
+the release (it pulls in `moth-repo` and `moth-keyring`) and run
+`sudo moth-enable-repo --install` once. The old `olddeb-enable-repo` command
+remains as a compatibility shim in `moth-repo`.
 
 ### Signed repository
 
-`make-repo.sh` signs `Release` with the OldDeb archive key and writes both
+`make-repo.sh` signs `Release` with the archive key and writes both
 `Release.gpg` and `InRelease`. It also copies the public keyring (and ASCII
-armored `.asc`) next to `Release` and checks `InRelease` with `gpgv` against
-`packaging/olddeb-repo/olddeb-archive-keyring.gpg`:
+armored `.asc`) next to `Release` as `moth-archive-keyring.gpg`/`.asc` and
+checks `InRelease` with `gpgv` against
+`packaging/moth-keyring/moth-archive-keyring.gpg`:
 
 ```
 OldDeb Archive Signing Key <olddeb@users.noreply.github.com>
 Fingerprint: DC18 1961 AEEF C176 D809  917A 54A9 58D0 051A 5060
 ```
 
-- `olddeb-repo` installs the keyring at
-  `/usr/share/keyrings/olddeb-archive-keyring.gpg`; `olddeb.list` and
-  `olddeb-enable-repo` use
-  `deb [signed-by=/usr/share/keyrings/olddeb-archive-keyring.gpg] ...`.
-- `make-repo.sh` uses `OLDEB_GPG_KEY` if set, otherwise the secret key with
-  the user id above. If the keyring is present but no secret key is found it
-  fails; `OLDEB_SKIP_SIGN=1` writes an unsigned test repository instead.
+- The key identity and fingerprint are **unchanged** from OldDeb; do not
+  regenerate the key casually, or existing installs stop trusting the repo.
+- `moth-keyring` installs the keyring at
+  `/usr/share/keyrings/moth-archive-keyring.gpg`; `moth.list` and
+  `moth-enable-repo` use
+  `deb [signed-by=/usr/share/keyrings/moth-archive-keyring.gpg] ...`.
+- `make-repo.sh` uses `MOTH_GPG_KEY` (or the legacy `OLDEB_GPG_KEY`) if set,
+  otherwise the secret key with the user id above. If the keyring is present
+  but no secret key is found it fails; `MOTH_SKIP_SIGN=1` writes an unsigned
+  test repository instead.
 - The private key is never committed. Keep the offline backup safe and import
   it into the keyring of the user that runs `make-repo.sh` (the build
   instructions use `sudo`, which reads `/root/.gnupg`; either import it there
-  or run with `sudo -E GNUPGHOME="$HOME/.gnupg"`). Rotate the committed
-  keyring if the key is ever lost or exposed.
-- Rebuilding the packages also needs `gnupg` and a Rust toolchain with
-  `x86_64-unknown-linux-musl` and `i686-unknown-linux-musl`; `setup-host.sh`
-  apt-installs `gnupg` and bootstraps a minimal rustup under `/usr/local`.
+  or run with `sudo -E GNUPGHOME="$HOME/.gnupg"`).
 
-The Helium tarball is not stored in the repository — the amd64 browser package
+The Helium tarball is not stored in the repository - the amd64 browser package
 downloads it, with a pinned SHA-256, during installation.
 
 ## Store
 
-`olddeb-desktop` also installs **OldDeb Store** (`olddeb-store`), a small GTK3
+`moth-desktop` also installs **MOTH Store** (`moth-store`), a small GTK3
 application installer in the launcher. It has a curated front page of 218
 popular Debian applications across nine categories, search across the
-configured package archive,
-details with version and size, install and remove actions, and an Updates page
-with per-package upgrades and Upgrade All. Package lists can be refreshed from
-the toolbar.
+configured package archive, details with version and size, install and remove
+actions, and an Updates page with per-package upgrades and Upgrade All.
+Package lists can be refreshed from the toolbar.
 
 Everything that changes the system goes through
-`/usr/lib/olddeb/olddeb-store-helper` with `pkexec`, so the desktop user gets
+`/usr/lib/moth/moth-store-helper` with `pkexec`, so the desktop user gets
 the usual lxpolkit authentication dialog. The helper accepts only validated
-package names and refuses to remove OldDeb and other core system packages;
+package names and refuses to remove MOTH OS and other core system packages;
 installs and removals use `apt-get`, and the full upgrade uses `apt` so new
-dependencies are pulled in. Configuration files are kept and
-Debian's non-interactive frontend is used, which makes the store safe on a
-live session and on an installed old PC. The store itself needs no new
-dependencies beyond the desktop and PolicyKit packages.
+dependencies are pulled in. Configuration files are kept and Debian's
+non-interactive frontend is used, which makes the store safe on a live session
+and on an installed old PC. The store itself needs no new dependencies beyond
+the desktop and PolicyKit packages.
 
 The store can be opened on a particular page or package from a terminal:
-`olddeb-store --updates`, `olddeb-store --search firefox` or
-`olddeb-store firefox-esr`.
+`moth-store --updates`, `moth-store --search firefox` or
+`moth-store firefox-esr`.
 
-## Control center: `olddeb`
+## Control center: `mothctl`
 
-`tools/olddeb` is a Rust 2021, std-only program built as static musl binaries
-for amd64 and i386 by `scripts/build-olddeb-tool.sh` (via rust-lld). Both are
-staged in `olddeb-base` (`/usr/lib/olddeb/olddeb/olddeb-{amd64,i386}`) and
-selected by the `/usr/bin/olddeb` wrapper, keeping the package
-`Architecture: all` like `fetch`.
+`tools/mothctl` is a Rust 2021, std-only program built as static musl binaries
+for amd64 and i386 by `scripts/build-mothctl.sh` (via rust-lld). Both are
+staged in `moth-base` (`/usr/lib/moth/mothctl/mothctl-{amd64,i386}`) and
+selected by the `/usr/bin/mothctl` wrapper, keeping the package
+`Architecture: all` like `fetch`. `MOTH_VERSION` (default `13.0.0`) is baked
+into the binary at build time.
 
-- `olddeb` / `olddeb status [--json]`: TUI dashboard (architecture, zram,
+- `mothctl` / `mothctl status [--json]`: TUI dashboard (architecture, zram,
   firewall ports, persistence) or plain status on non-terminals.
-- `olddeb firewall list|allow|deny|apply`: default-deny base rules plus
-  persistent `/etc/olddeb/firewall.allowed` and temporary
-  `/run/olddeb-firewall.temp` rules (named services ssh, http, https, dns,
+- `mothctl firewall list|allow|deny|apply`: default-deny base rules plus
+  persistent `/etc/moth/firewall.allowed` and temporary
+  `/run/moth-firewall.temp` rules (named services ssh, http, https, dns,
   mdns, samba, cups, rsync, vnc, rdp, or raw ports; `--temp 30m` expires via
   `systemd-run`).
-- `olddeb ssh on|off|status`: allow tcp/22 and enable/start sshd in one step.
-- `olddeb mem [show|top [N]|drop]`: memory/zram details, top processes and
+- `mothctl ssh on [--temp 30m]|off|status`: allow tcp/22 and start sshd;
+  `--temp` opens the firewall only for that long (`>ssh 30m` in the palette).
+- `mothctl mem [show|top [N]|drop]`: memory/zram details, top processes and
   clean page-cache drop.
-- `olddeb persist-setup`: formats an unused disk/partition ext4 as
-  `persistence` with `/persistence.conf` (`/ union`); on live media only.
-- `olddeb preset list|info|apply`: applies `/usr/share/olddeb/presets/*.conf`
+- `mothctl cocoon [init]` (alias of `mothctl persist-setup`): formats an
+  unused disk/partition ext4 as `persistence` with `/persistence.conf`
+  (`/ union`); on live media only. `/usr/bin/cocoon` is a wrapper.
+- `mothctl preset list|info|apply`: applies `/usr/share/moth/presets/*.conf`
   (`rescue`, `writer`, `lan`).
+- `mothctl lamp [--dry-run]`: applies the `lan` preset (home LAN node:
+  SSH, Samba, CUPS, mDNS, rsync). `/usr/bin/lamp` is a wrapper.
+- `mothctl dim on|off|toggle|status`: per-user Dim / Low-Power flag at
+  `~/.config/moth/dim` (`MOTH_DIM_FILE` overrides); no root needed.
+- `/usr/bin/olddeb`: compatibility shim that forwards to `mothctl`.
 
-`olddeb-base`'s postinst seeds `/etc/olddeb/firewall.allowed` and depends on
-`parted`, `e2fsprogs` and `util-linux` for `persist-setup`.
+`moth-base`'s postinst seeds `/etc/moth/firewall.allowed` and depends on
+`parted`, `e2fsprogs` and `util-linux` for `cocoon`.
 
 ## Firewall
 
-`olddeb-base` ships `/etc/olddeb/firewall.nft` and enables
-`olddeb-firewall.service`, whose `ExecStart` is `/usr/bin/olddeb firewall
+`moth-base` ships `/etc/moth/firewall.nft` and enables
+`moth-firewall.service`, whose `ExecStart` is `/usr/bin/mothctl firewall
 apply`: it loads the base default-deny ruleset plus every allowed service in
 one `nft` transaction. Loopback, replies to outgoing connections, ICMP and
 DHCP client replies are allowed; outbound traffic is unrestricted. Rules are
-managed with `sudo olddeb firewall allow <service|port> [--temp 30m]` /
-`deny`, or `sudo olddeb ssh on`. The service is enabled during the build and
+managed with `sudo mothctl firewall allow <service|port> [--temp 30m]` /
+`deny`, or `sudo mothctl ssh on`. The service is enabled during the build and
 loaded at boot; the postinst never starts it, so an upgrade cannot cut an
 active SSH session.
 
 ## Deshell additions
 
-The vendored deshell gains a memory-pressure panel indicator
-(`deshell/panel/modules/memory.py`, `deshell/meminfo.py`), a launcher command
-palette (`deshell/commands.py`; `>wifi`, `>ssh`, `>ram`, `>status`,
-`>firewall`, `>persist`, `>presets`), offline/weak-network ordering
-(`deshell/netmode.py`) and a restrained retro theme. Login shells and the MOTD
-use the matching `OLDEB // 12` style (`/etc/profile.d/olddeb-prompt.sh`).
-OldDeb Manual, Links2 and w3m launcher entries start on the local manual so
-offline mode has useful defaults. `olddeb-settings` writes the panel
-`modules_version = 2` marker that adds the memory indicator to older configs.
+The vendored deshell keeps its default Openbox + deshell role and gains the
+MOTH look and tools:
+
+- **Memory-pressure indicator** (`deshell/panel/modules/memory.py`,
+  `deshell/meminfo.py`): used RAM, zram ratio, breakdown popup, top
+  processes and a Free Page Cache button. In Dim mode it polls `/proc` only
+  every 6th tick (30 s instead of 5 s).
+- **Dim / Low-Power toggle** (`deshell/lowpower.py`,
+  `deshell/panel/modules/dim.py`): `dim` pill on the panel (registered by
+  `modules_version = 3`), toggles the shared flag, adds the `dim` class to the
+  panel (`#panel.dim` CSS), polls the flag every 2 s so `mothctl dim` and
+  `>dim` stay in sync.
+- **Glow command palette** (`deshell/commands.py`): the launcher (`Super+Space`)
+  treats queries starting with `>` as MOTH commands and forwards trailing
+  arguments to `argv_for()`; head-token matching means `>ssh 30m` still lists
+  `ssh`. Commands: `wifi`, `ssh [30m|off|status]`, `ram`, `status`,
+  `firewall`, `persist`, `cocoon [init]`, `lamp [--dry-run]`,
+  `dim [on|off|toggle|status]`, `presets`.
+- **Offline/weak-network ordering** (`deshell/netmode.py`): offline hides
+  online-only entries (MOTH Store, browsers) and puts Links2, w3m and the
+  MOTH OS Manual first; weak links move them to the top. Header/status use
+  `MOTH // ...`.
+- **Theme and config** (`deshell/theme.py`, `deshell/config.py`,
+  `deshell/desktop.py`): default palette is the night/charcoal backdrop,
+  moon-white `#e6e8ee` foreground and amber `#ffb454` accent; configs older
+  than `modules_version = 3` gain the `dim` module after `memory` once.
+- Login shells and the MOTD use the matching `MOTH OS // 13` style
+  (`/etc/profile.d/moth-prompt.sh`, `/usr/lib/moth/write-live-motd`).
 
 ## What the build changes
 
 - Renames the kernel/initrd to `/live/vmlinuz` and `/live/initrd.img`, rewrites
-  the isolinux labels, and adds `persistence` to the default command line.
+  the isolinux labels ("MOTH OS 13"), and adds `persistence` to the default
+  command line (`hostname=moth`).
 - Creates an isolated empty cpio `bootlogo` archive (live-build 3.0 workaround).
 - Copies hooks from `config/hooks/live/*.chroot` into `config/hooks/*.chroot`,
   since the host live-build version only honours the latter.
-- Enables `dhcpcd`, `zramswap`, `earlyoom`, volatile journald, the
-  default-deny `olddeb-firewall`, and the live user with passwordless sudo and
-  tty1 autologin.
+- Writes `/usr/lib/os-release` (MOTH OS 13, `ID=moth`), `/etc/issue`, hostname
+  `moth`, enables `dhcpcd`, `zramswap`, `earlyoom`, `moth-resolv`, volatile
+  journald, the default-deny `moth-firewall`, and the live user with
+  passwordless sudo and tty1 autologin.
 - Installs deshell system-wide (`/usr/lib/deshell` + `/usr/bin/deshell`) because
   the upstream installer is per-user, and ships a default
   `/etc/X11/xinit/xinitrc` that starts the installed desktop chosen at install
   time (Openbox + deshell by default, or Xfce, LXDE, LXQt, MATE, Cinnamon,
   KDE Plasma, GNOME, or Yami on amd64 via sway/Wayland). On the live medium
   the session is opt-in: `startx` on a text console (`sway` for Yami).
-- Installs the `olddeb-*` update packages, so the desktop, browser and base
+- Installs the `moth-*` update packages, so the desktop, browser and base
   files are dpkg-owned and upgrade through apt.
 
 Disk images remove autologin, require a password for `sudo`, rewrite the MOTD
-for an installed system, and regenerate SSH host keys.
+for an installed system, label the disk `moth`, use `GRUB_DISTRIBUTOR="MOTH OS"`,
+and regenerate SSH host keys.
 
 ## License
 

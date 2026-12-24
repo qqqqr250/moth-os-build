@@ -23,21 +23,26 @@ class PanelConfig:
     position: str = "top"  # "top" or "bottom"
     height: int = 34
     margin: int = 0  # outer gap; 0 means edge to edge
-    modules_version: int = 2  # 2 added the memory indicator to the right side
+    # 2 added the memory indicator; 3 added the dim / low-power toggle
+    modules_version: int = 3
     left: list[str] = field(default_factory=lambda: ["launcher", "workspaces"])
     center: list[str] = field(default_factory=lambda: ["tasklist"])
     right: list[str] = field(
-        default_factory=lambda: ["volume", "memory", "battery", "tray", "clock", "power"]
+        default_factory=lambda: [
+            "volume", "memory", "dim", "battery", "tray", "clock", "power"
+        ]
     )
 
 
 @dataclass
 class ThemeConfig:
-    accent: str = "#7aa2f7"
-    background: str = "rgba(18, 18, 20, 0.86)"
-    foreground: str = "#d8dae0"
-    muted: str = "#8b8f9a"
-    border: str = "rgba(255, 255, 255, 0.06)"
+    # MOTH night palette: charcoal backdrop, moon-white text and a
+    # fluorescent amber lamp accent.
+    accent: str = "#ffb454"
+    background: str = "rgba(10, 11, 15, 0.88)"
+    foreground: str = "#e6e8ee"
+    muted: str = "#8b93a7"
+    border: str = "rgba(255, 180, 84, 0.16)"
     font_family: str = "Sans"
     font_size: str = "10.5pt"
 
@@ -52,8 +57,8 @@ class LauncherConfig:
 @dataclass
 class DesktopConfig:
     wallpaper: str = ""  # empty means the generated gradient
-    top_color: str = "#232a3a"
-    bottom_color: str = "#0f1218"
+    top_color: str = "#151821"
+    bottom_color: str = "#07080c"
 
 
 @dataclass
@@ -75,24 +80,24 @@ class ShellConfig:
 
 
 DEFAULT_TOML = """\
-# deshell configuration
+# deshell configuration (MOTH OS)
 # Rewritten with defaults on first run; edits are picked up on restart.
 
 [panel]
 position = "top"      # "top" or "bottom"
 height = 34
 margin = 0
-modules_version = 2
+modules_version = 3
 left = ["launcher", "workspaces"]
 center = ["tasklist"]
-right = ["volume", "memory", "battery", "tray", "clock", "power"]
+right = ["volume", "memory", "dim", "battery", "tray", "clock", "power"]
 
 [theme]
-accent = "#7aa2f7"
-background = "rgba(18, 18, 20, 0.86)"
-foreground = "#d8dae0"
-muted = "#8b8f9a"
-border = "rgba(255, 255, 255, 0.06)"
+accent = "#ffb454"
+background = "rgba(10, 11, 15, 0.88)"
+foreground = "#e6e8ee"
+muted = "#8b93a7"
+border = "rgba(255, 180, 84, 0.16)"
 font_family = "Sans"
 font_size = "10.5pt"
 
@@ -104,8 +109,8 @@ height = 520
 [desktop]
 # Leave empty to use the generated gradient.
 wallpaper = ""
-top_color = "#232a3a"
-bottom_color = "#0f1218"
+top_color = "#151821"
+bottom_color = "#07080c"
 
 [notifications]
 enabled = true
@@ -147,6 +152,7 @@ def load_config(path: str | os.PathLike | None = None) -> ShellConfig:
     cfg = ShellConfig()
     loaded: dict = {}
     old_panel = False
+    old_dim = False
 
     if target.exists():
         try:
@@ -156,10 +162,13 @@ def load_config(path: str | os.PathLike | None = None) -> ShellConfig:
             version = (
                 panel_data.get("modules_version", 1)
                 if isinstance(panel_data, dict)
-                else 2
+                else 3
             )
             old_panel = isinstance(panel_data, dict) and (
                 not isinstance(version, int) or version < 2
+            )
+            old_dim = isinstance(panel_data, dict) and (
+                not isinstance(version, int) or version < 3
             )
             _merge(cfg, loaded)
         except (OSError, tomllib.TOMLDecodeError) as exc:
@@ -179,7 +188,19 @@ def load_config(path: str | os.PathLike | None = None) -> ShellConfig:
         position = right.index("volume") + 1 if "volume" in right else len(right)
         right.insert(position, "memory")
         cfg.panel.right = right
-    cfg.panel.modules_version = 2
+    # Configs written before MOTH 13.0 have no dim / low-power toggle.
+    # Add it once, after memory (or volume), without forcing it back later.
+    if old_dim and "dim" not in cfg.panel.right:
+        right = list(cfg.panel.right)
+        if "memory" in right:
+            position = right.index("memory") + 1
+        elif "volume" in right:
+            position = right.index("volume") + 1
+        else:
+            position = len(right)
+        right.insert(position, "dim")
+        cfg.panel.right = right
+    cfg.panel.modules_version = 3
 
     _validate(cfg)
     return cfg

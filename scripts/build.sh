@@ -1,5 +1,5 @@
 #!/bin/bash
-# Build an OldDeb ISO. Usage: ./scripts/build.sh [i386|amd64]
+# Build a MOTH OS ISO. Usage: ./scripts/build.sh [i386|amd64]
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -28,7 +28,7 @@ if [ -n "$SNAPSHOT" ]; then
 fi
 
 # live-build is not reliable with spaces in the working path, so build in /var/tmp.
-WORK="${WORK:-/var/tmp/olddeb-build}"
+WORK="${WORK:-/var/tmp/moth-build}"
 BUILD="$WORK/$ARCH"
 
 command -v lb >/dev/null 2>&1 || {
@@ -52,13 +52,13 @@ if [ "$ARCH" = amd64 ]; then
         "$BUILD/config/includes.chroot" "$WORK/cache"
 fi
 
-# Build the update packages (olddeb-base/desktop/browser/repo) and stage the
+# Build the update packages (moth-*) and stage the
 # ones for this architecture. A chroot hook installs them, so the image ships
-# with dpkg ownership and later updates come through the OldDeb apt repo.
-PKG_VERSION="${VERSION:-$(git -C "$ROOT" describe --tags --abbrev=0 2>/dev/null | sed 's/^v//')}"
-PKG_VERSION="${PKG_VERSION:-12.4.1}"
+# with dpkg ownership and later updates come through the MOTH OS apt repo.
+# 13.0.0 is the MOTH OS release; override with VERSION=... when needed.
+PKG_VERSION="${VERSION:-13.0.0}"
 VERSION="$PKG_VERSION" "$ROOT/scripts/make-packages.sh" >/dev/null
-DEBDIR="$BUILD/config/includes.chroot/var/cache/olddeb-debs"
+DEBDIR="$BUILD/config/includes.chroot/var/cache/moth-debs"
 mkdir -p "$DEBDIR"
 cp "$ROOT"/repo/*_"$ARCH".deb "$ROOT"/repo/*_all.deb "$DEBDIR"/
 
@@ -88,7 +88,7 @@ rm -rf "$_tmp"
 # Ubuntu's old live-build uses the pre-bookworm "bookworm/updates" security
 # suite, so disable its automatic security repo and add the correct one.
 mkdir -p "$BUILD/config/archives"
-cat > "$BUILD/config/archives/olddeb-security.list.chroot" <<EOF
+cat > "$BUILD/config/archives/moth-security.list.chroot" <<EOF
 deb $SEC_MIRROR @DISTRIBUTION@-security @ARCHIVE_AREAS@
 EOF
 
@@ -119,11 +119,11 @@ lb config noauto \\
     --mirror-binary "$MIRROR" \\
     --mirror-chroot-security "$SEC_MIRROR" \\
     --mirror-binary-security "$SEC_MIRROR" \\
-    --iso-application "OldDeb" \\
-    --iso-preparer "OldDeb build" \\
-    --iso-publisher "OldDeb" \\
-    --iso-volume "OLDEB_12" \\
-    --bootappend-live "components quiet loglevel=3 hostname=olddeb console=tty0 console=ttyS0,115200 persistence persistence-encryption=none live-config.nox11autologin" \\
+    --iso-application "MOTH OS" \\
+    --iso-preparer "MOTH OS build" \\
+    --iso-publisher "MOTH OS" \\
+    --iso-volume "MOTH_13" \\
+    --bootappend-live "components quiet loglevel=3 hostname=moth console=tty0 console=ttyS0,115200 persistence persistence-encryption=none live-config.nox11autologin" \\
     --checksums sha256 \\
     --compression xz
 # lb_binary_syslinux labels the single-flavour entries with LB_LINUX_FLAVOUR.
@@ -131,7 +131,7 @@ echo 'LB_LINUX_FLAVOUR="$FLAVOUR"' >> config/chroot
 EOF
 chmod 0755 "$BUILD/auto/config"
 
-echo "==> OldDeb $DIST / $ARCH"
+echo "==> MOTH OS $DIST / $ARCH"
 echo "    mirror: $MIRROR"
 echo "    build:  $BUILD"
 echo
@@ -145,13 +145,13 @@ if [ -z "$ISO" ]; then
     exit 1
 fi
 
-OUT="$ROOT/out/olddeb-${DIST}-${ARCH}-desktop.iso"
+OUT="$ROOT/out/moth-13-${ARCH}-desktop.iso"
 install -m 0644 "$ISO" "$OUT"
 sha256sum "$OUT" > "$OUT.sha256"
 
 PKG="$(find "$BUILD" -maxdepth 1 -name 'live-image-*.packages' -print -quit || true)"
 if [ -n "$PKG" ]; then
-    cp "$PKG" "$ROOT/out/olddeb-${DIST}-${ARCH}-desktop-packages.txt"
+    cp "$PKG" "$ROOT/out/moth-13-${ARCH}-desktop-packages.txt"
 fi
 
 echo

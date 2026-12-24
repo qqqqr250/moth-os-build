@@ -16,6 +16,7 @@ from gi.repository import Gtk  # noqa: E402
 
 from .battery import Battery  # noqa: E402
 from .clock import Clock  # noqa: E402
+from .dim import Dim  # noqa: E402
 from .launcher import LauncherButton  # noqa: E402
 from .memory import Memory  # noqa: E402
 from .power import PowerButton  # noqa: E402
@@ -29,6 +30,7 @@ log = logging.getLogger(__name__)
 BUILTIN = {
     "battery": Battery,
     "clock": Clock,
+    "dim": Dim,
     "launcher": LauncherButton,
     "memory": Memory,
     "power": PowerButton,

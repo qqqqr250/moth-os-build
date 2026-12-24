@@ -27,7 +27,7 @@ case "$ARCH" in
         # this enabled, but make it explicit so an old sysctl profile cannot
         # leave the browser unable to start.
         printf 'kernel.unprivileged_userns_clone = 1\n' \
-            > /etc/sysctl.d/90-olddeb-userns.conf
+            > /etc/sysctl.d/90-moth-userns.conf
         ;;
     i386)
         # Debian's 32-bit Firefox ESR is the closest supported equivalent.
@@ -60,10 +60,10 @@ cp /etc/xdg/mimeapps.list /home/user/.config/mimeapps.list
 chown user:user /home/user/.config/mimeapps.list
 
 # GUI sessions and shell helpers read $BROWSER.
-cat > /etc/profile.d/olddeb-browser.sh <<EOF
+cat > /etc/profile.d/moth-browser.sh <<EOF
 export BROWSER="$BROWSER_BIN"
 EOF
-chmod 0644 /etc/profile.d/olddeb-browser.sh
+chmod 0644 /etc/profile.d/moth-browser.sh
 
 touch /etc/environment
 if grep -q '^BROWSER=' /etc/environment; then

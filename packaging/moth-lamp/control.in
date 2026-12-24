@@ -1,0 +1,15 @@
+Package: moth-lamp
+Version: @VERSION@
+Architecture: all
+Maintainer: MOTH OS <olddeb@users.noreply.github.com>
+Installed-Size: @SIZE@
+Depends: @DEPENDS@
+Section: misc
+Priority: optional
+Homepage: https://github.com/qqqqr250/olddeb
+Description: MOTH OS low-power lamp scenario
+ The CLI-first low-power scenario: pulls in moth-base (zram, earlyoom,
+ default-deny firewall, mothctl, presets). Apply the home-LAN role with
+ `sudo mothctl lamp` (the 'lan' preset: SSH, Samba sharing, CUPS printing,
+ mDNS, rsync) or use `mothctl dim toggle` / the panel dim button for
+ Dim / Low-Power mode.

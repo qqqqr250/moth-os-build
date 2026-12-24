@@ -1,14 +1,16 @@
 #!/bin/bash
-# Build the OldDeb .deb packages from config/includes.chroot.
+# Build the MOTH OS .deb packages from config/includes.chroot.
 #
 # The image build keeps using includes.chroot directly; these packages carry
 # the same files so existing installs can update in place through apt.
+# OldDeb 12 names (olddeb-base/desktop/browser/repo/fetch) are built as empty
+# transitional packages at 13.0.0 that depend on the new moth-* packages.
 #
 # Usage: ./scripts/make-packages.sh [VERSION]
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-VERSION="${1:-${VERSION:-12.5.0}}"
+VERSION="${1:-${VERSION:-13.0.0}}"
 OUT="${OUT:-$ROOT/repo}"
 INCLUDES="$ROOT/config/includes.chroot"
 PKG="$ROOT/packaging"
@@ -16,13 +18,13 @@ STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
 
 # Never ship byte-code caches from local test runs.
-find "$INCLUDES/usr/lib/olddeb" -type d -name __pycache__ -prune \
+find "$INCLUDES/usr/lib" -type d -name __pycache__ -prune \
     -exec rm -rf {} + 2>/dev/null || true
 
 mkdir -p "$OUT"
-# The real fetch package from earlier builds is replaced by the transitional
-# package below; drop stale copies so the repo only advertises the new one.
-rm -f "$OUT"/olddeb-fetch_*.deb
+# Drop previous outputs so the repo only advertises packages from this build
+# (including any stale OldDeb 12 builds from before the rename).
+rm -f "$OUT"/*.deb
 
 # add PKG DIR_OR_FILE... -- copy paths from includes.chroot
 add() {
@@ -44,7 +46,7 @@ put() {
 
 stage_common() {
     local pkg="$1"
-    put "$pkg" 0644 "$PKG/olddeb-browser/copyright" \
+    put "$pkg" 0644 "$PKG/moth-browser/copyright" \
         "usr/share/doc/$pkg/copyright"
 }
 
@@ -53,37 +55,41 @@ build() {
     local root="$STAGE/$pkg"
     local deb="$OUT/${pkg}_${version}_${arch}.deb"
 
+    mkdir -p "$root/DEBIAN"
     # Normalise modes: the source tree is checked out group-writable and some
     # scripts are not marked executable, while the image build chmods them.
     find "$root" -type d -exec chmod 0755 {} +
     find "$root" -type f -exec chmod 0644 {} +
     local f
-    for f in usr/bin/deshell usr/bin/olddeb-enable-repo \
-             usr/bin/olddeb usr/bin/fetch \
-             usr/lib/olddeb/olddeb/olddeb-amd64 \
-             usr/lib/olddeb/olddeb/olddeb-i386 \
-             usr/lib/olddeb/fetch/fetch-amd64 \
-             usr/lib/olddeb/fetch/fetch-i386 \
-             usr/lib/olddeb/install-helium etc/X11/xinit/xinitrc \
-             usr/lib/olddeb/write-live-motd \
-             usr/bin/olddeb-language usr/bin/olddeb-settings \
-             usr/bin/olddeb-installer \
-             usr/lib/olddeb/live-installer-setup \
-             usr/bin/olddeb-store usr/lib/olddeb/olddeb-store-helper \
-             usr/lib/olddeb/olddeb-wifi-scan \
-             usr/lib/olddeb/olddeb-wifi-connect-ui \
+    for f in usr/bin/deshell usr/bin/moth-enable-repo usr/bin/olddeb-enable-repo \
+             usr/bin/mothctl usr/bin/olddeb usr/bin/cocoon usr/bin/lamp \
+             usr/bin/fetch \
+             usr/lib/moth/mothctl/mothctl-amd64 \
+             usr/lib/moth/mothctl/mothctl-i386 \
+             usr/lib/moth/fetch/fetch-amd64 \
+             usr/lib/moth/fetch/fetch-i386 \
+             usr/lib/moth/install-helium \
+             etc/X11/xinit/xinitrc \
+             usr/lib/moth/write-live-motd \
+             usr/bin/moth-language usr/bin/moth-settings \
+             usr/bin/moth-installer \
+             usr/lib/moth/live-installer-setup \
+             usr/bin/moth-store usr/lib/moth/moth-store-helper \
+             usr/lib/moth/moth-wifi-scan \
+             usr/lib/moth/moth-wifi-connect-ui \
              usr/local/sbin/install-to-disk usr/local/sbin/wifi-connect; do
         [ -f "$root/$f" ] && chmod 0755 "$root/$f"
     done
 
     [ -n "$size" ] || size="$(du -sk --exclude=DEBIAN "$root" | cut -f1)"
 
-    mkdir -p "$root/DEBIAN"
     sed -e "s|@VERSION@|$version|g" \
         -e "s|@ARCH@|$arch|g" \
         -e "s|@DEPENDS@|$deps|g" \
         -e "s|@SIZE@|$size|g" \
         "$PKG/$pkg/control.in" > "$root/DEBIAN/control"
+    # Drop fields left blank (e.g. Depends on a dependency-free package).
+    sed -i '/^[A-Za-z-]*: *$/d' "$root/DEBIAN/control"
 
     local script
     for script in preinst postinst prerm postrm; do
@@ -99,116 +105,134 @@ build() {
     echo "built $deb"
 }
 
-# ---- olddeb-base ----------------------------------------------------------
+# ---- moth-base -----------------------------------------------------------
 # /etc/default/earlyoom, /etc/default/zramswap and /etc/dhcpcd.conf belong to
-# other packages; olddeb-base's postinst edits them instead of shipping them.
-add olddeb-base \
-    etc/olddeb/firewall.nft \
-    etc/profile.d/olddeb-prompt.sh \
-    etc/sysctl.d/99-olddeb-lowram.conf \
-    etc/systemd/journald.conf.d/olddeb.conf \
+# other packages; moth-base's postinst edits them instead of shipping them.
+add moth-base \
+    etc/moth/firewall.nft \
+    etc/profile.d/moth-prompt.sh \
+    etc/sysctl.d/99-moth-lowram.conf \
+    etc/systemd/journald.conf.d/moth.conf \
     etc/systemd/system/dhcpcd.service \
-    etc/systemd/system/olddeb-resolv.service \
-    usr/lib/systemd/system/olddeb-firewall.service \
-    usr/lib/olddeb/write-live-motd \
-    usr/bin/olddeb-language \
+    etc/systemd/system/moth-resolv.service \
+    usr/lib/systemd/system/moth-firewall.service \
+    usr/lib/moth/write-live-motd \
+    usr/bin/moth-language \
     usr/local/sbin/install-to-disk \
     usr/local/sbin/wifi-connect \
-    usr/share/olddeb/presets \
-    usr/share/doc/olddeb/README.md
-# fetch lives in olddeb-base so a normal `apt upgrade` delivers it. Both
+    usr/share/moth/presets \
+    usr/share/doc/moth/README.md
+# fetch lives in moth-base so a normal `apt upgrade` delivers it. Both
 # static builds are shipped and usr/bin/fetch selects the matching one.
 BINOUT="$ROOT/.cache/fetch" "$ROOT/scripts/build-fetch.sh"
-put olddeb-base 0755 "$PKG/olddeb-base/fetch" usr/bin/fetch
-put olddeb-base 0755 "$ROOT/.cache/fetch/fetch-amd64" \
-    usr/lib/olddeb/fetch/fetch-amd64
-put olddeb-base 0755 "$ROOT/.cache/fetch/fetch-i386" \
-    usr/lib/olddeb/fetch/fetch-i386
-# olddeb (the control center) follows the same pattern: static Rust builds
+put moth-base 0755 "$PKG/moth-base/fetch" usr/bin/fetch
+put moth-base 0755 "$ROOT/.cache/fetch/fetch-amd64" \
+    usr/lib/moth/fetch/fetch-amd64
+put moth-base 0755 "$ROOT/.cache/fetch/fetch-i386" \
+    usr/lib/moth/fetch/fetch-i386
+# mothctl (the control center) follows the same pattern: static Rust builds
 # for both architectures in an Architecture: all package, selected at run time.
-OLDEB_VERSION="$VERSION" BINOUT="$ROOT/.cache/olddeb-tool" \
-    "$ROOT/scripts/build-olddeb-tool.sh"
-put olddeb-base 0755 "$PKG/olddeb-base/olddeb" usr/bin/olddeb
-put olddeb-base 0755 "$ROOT/.cache/olddeb-tool/olddeb-amd64" \
-    usr/lib/olddeb/olddeb/olddeb-amd64
-put olddeb-base 0755 "$ROOT/.cache/olddeb-tool/olddeb-i386" \
-    usr/lib/olddeb/olddeb/olddeb-i386
-put olddeb-base 0644 "$PKG/olddeb-fetch/olddeb-logo.txt" etc/fetch/logo.txt
-put olddeb-base 0644 "$PKG/olddeb-fetch/upstream/LICENSE" \
-    usr/share/doc/olddeb-base/fetch/LICENSE
-put olddeb-base 0644 "$PKG/olddeb-fetch/upstream/README.md" \
-    usr/share/doc/olddeb-base/fetch/README.md
-stage_common olddeb-base
-build olddeb-base all \
+MOTH_VERSION="$VERSION" BINOUT="$ROOT/.cache/mothctl-tool" \
+    "$ROOT/scripts/build-mothctl.sh"
+put moth-base 0755 "$PKG/moth-base/mothctl" usr/bin/mothctl
+put moth-base 0755 "$PKG/moth-base/olddeb" usr/bin/olddeb
+put moth-base 0755 "$PKG/moth-base/cocoon" usr/bin/cocoon
+put moth-base 0755 "$PKG/moth-base/lamp" usr/bin/lamp
+put moth-base 0755 "$ROOT/.cache/mothctl-tool/mothctl-amd64" \
+    usr/lib/moth/mothctl/mothctl-amd64
+put moth-base 0755 "$ROOT/.cache/mothctl-tool/mothctl-i386" \
+    usr/lib/moth/mothctl/mothctl-i386
+put moth-base 0644 "$PKG/moth-fetch/moth-logo.txt" etc/fetch/logo.txt
+put moth-base 0644 "$PKG/moth-fetch/upstream/LICENSE" \
+    usr/share/doc/moth-base/fetch/LICENSE
+put moth-base 0644 "$PKG/moth-fetch/upstream/README.md" \
+    usr/share/doc/moth-base/fetch/README.md
+stage_common moth-base
+build moth-base all \
     "zram-tools, earlyoom, dhcpcd-base, nftables, systemd, ca-certificates, whiptail, locales-all, parted, e2fsprogs, util-linux"
 
-# ---- olddeb-desktop -------------------------------------------------------
-add olddeb-desktop \
-    etc/profile.d/olddeb-desktop-autostart.sh \
+# ---- moth-desktop --------------------------------------------------------
+add moth-desktop \
+    etc/profile.d/moth-desktop-autostart.sh \
     usr/bin/deshell \
     usr/lib/deshell \
-    usr/bin/olddeb-settings \
-    usr/lib/olddeb/olddeb_settings \
-    usr/bin/olddeb-installer \
-    usr/lib/olddeb/olddeb_installer \
-    usr/lib/olddeb/live-installer-setup \
-    usr/bin/olddeb-store \
-    usr/lib/olddeb/olddeb_store \
-    usr/lib/olddeb/olddeb-store-helper \
-    usr/lib/olddeb/olddeb-wifi-scan \
-    usr/lib/olddeb/olddeb-wifi-connect-ui \
+    usr/bin/moth-settings \
+    usr/lib/moth/moth_settings \
+    usr/bin/moth-installer \
+    usr/lib/moth/moth_installer \
+    usr/lib/moth/live-installer-setup \
+    usr/bin/moth-store \
+    usr/lib/moth/moth_store \
+    usr/lib/moth/moth-store-helper \
+    usr/lib/moth/moth-wifi-scan \
+    usr/lib/moth/moth-wifi-connect-ui \
     usr/share/applications/deshell.desktop \
-    usr/share/applications/olddeb-terminal.desktop \
-    usr/share/applications/olddeb-settings.desktop \
-    usr/share/applications/olddeb-store.desktop \
-    usr/share/applications/olddeb-manual.desktop \
-    usr/share/applications/olddeb-links2.desktop \
-    usr/share/applications/olddeb-w3m.desktop \
-    usr/share/icons/hicolor/scalable/apps/olddeb-settings.svg \
-    usr/share/icons/hicolor/scalable/apps/olddeb-store.svg \
+    usr/share/applications/moth-terminal.desktop \
+    usr/share/applications/moth-settings.desktop \
+    usr/share/applications/moth-store.desktop \
+    usr/share/applications/moth-manual.desktop \
+    usr/share/applications/moth-links2.desktop \
+    usr/share/applications/moth-w3m.desktop \
+    usr/share/icons/hicolor/scalable/apps/moth-settings.svg \
+    usr/share/icons/hicolor/scalable/apps/moth-store.svg \
     usr/share/doc/deshell
-stage_common olddeb-desktop
+stage_common moth-desktop
 # /etc/X11/xinit/xinitrc belongs to xinit; ship ours aside and install it in
 # postinst, so dpkg does not refuse to overwrite another package's conffile.
 # This must be staged before build: the desktop package carries the file.
-put olddeb-desktop 0644 "$INCLUDES/etc/X11/xinit/xinitrc" \
-    usr/share/olddeb/xinitrc
-build olddeb-desktop all \
+put moth-desktop 0644 "$INCLUDES/etc/X11/xinit/xinitrc" \
+    usr/share/moth/xinitrc
+build moth-desktop all \
     "xserver-xorg, xserver-xorg-legacy, xinit, x11-xserver-utils, x11-utils, xterm, links2, w3m, less, openbox, menu, desktop-file-utils, adwaita-icon-theme, librsvg2-common, fonts-dejavu-core, fonts-noto-core, fonts-noto-ui-core, fonts-noto-cjk, fonts-noto-color-emoji, fonts-noto-mono, xfonts-base, libgl1-mesa-dri, dbus-user-session, python3-gi, python3-cairo, python3-gi-cairo, gir1.2-gtk-3.0, gir1.2-wnck-3.0, gir1.2-pango-1.0, locales-all, ibus, ibus-gtk, ibus-gtk3, ibus-m17n, ibus-libpinyin, ibus-anthy, ibus-hangul, ibus-table, im-config, xdg-utils, pcmanfm, gvfs, gvfs-backends, gvfs-fuse, lxpolkit, policykit-1, xarchiver, p7zip-full, xdg-user-dirs, systemd-timesyncd"
 
-# ---- olddeb-browser (amd64: Helium, i386: Firefox ESR) --------------------
-add olddeb-browser usr/bin/helium
-put olddeb-browser 0755 "$PKG/olddeb-browser/install-helium" \
-    usr/lib/olddeb/install-helium
-stage_common olddeb-browser
+# ---- moth-browser (amd64: Helium, i386: Firefox ESR) ---------------------
+add moth-browser usr/bin/helium
+put moth-browser 0755 "$PKG/moth-browser/install-helium" \
+    usr/lib/moth/install-helium
+stage_common moth-browser
 # Installed-Size includes the downloaded Helium tree so apt can check disk
 # space before the postinst fetches it (~410 MB).
-build olddeb-browser amd64 \
+build moth-browser amd64 \
     "fonts-noto-mono, libatomic1, libnspr4, libnss3, libasound2, libatk1.0-0, libatk-bridge2.0-0, libcups2, libgbm1, libxkbcommon0, libatspi2.0-0, libavahi-client3, libgnutls30, libvulkan1, libxcomposite1, libxdamage1, libxfixes3, libxrandr2, libxshmfence1, libxcb-dri3-0, xdg-utils, curl, xz-utils" \
     420000
 
 # Replace the amd64-only staging with the i386 payload.
-rm -rf "$STAGE/olddeb-browser"
-stage_common olddeb-browser
-build olddeb-browser i386 "firefox-esr, xdg-utils"
+rm -rf "$STAGE/moth-browser"
+stage_common moth-browser
+build moth-browser i386 "firefox-esr, xdg-utils"
 
-# ---- olddeb-repo ----------------------------------------------------------
-put olddeb-repo 0644 "$PKG/olddeb-repo/olddeb-archive-keyring.gpg" \
-    usr/share/keyrings/olddeb-archive-keyring.gpg
-put olddeb-repo 0644 "$PKG/olddeb-repo/olddeb.list" \
-    etc/apt/sources.list.d/olddeb.list
-put olddeb-repo 0755 "$PKG/olddeb-repo/olddeb-enable-repo" \
+# ---- moth-keyring --------------------------------------------------------
+put moth-keyring 0644 "$PKG/moth-keyring/moth-archive-keyring.gpg" \
+    usr/share/keyrings/moth-archive-keyring.gpg
+stage_common moth-keyring
+build moth-keyring all ""
+
+# ---- moth-repo -----------------------------------------------------------
+put moth-repo 0644 "$PKG/moth-repo/moth.list" \
+    etc/apt/sources.list.d/moth.list
+put moth-repo 0755 "$PKG/moth-repo/moth-enable-repo" \
+    usr/bin/moth-enable-repo
+put moth-repo 0755 "$PKG/moth-repo/olddeb-enable-repo" \
     usr/bin/olddeb-enable-repo
-put olddeb-repo 0644 "$PKG/olddeb-repo/README.md" \
-    usr/share/doc/olddeb-repo/README.md
-stage_common olddeb-repo
-build olddeb-repo all "apt, ca-certificates"
+put moth-repo 0644 "$PKG/moth-repo/README.md" \
+    usr/share/doc/moth-repo/README.md
+stage_common moth-repo
+build moth-repo all "apt, ca-certificates, moth-keyring (>= $VERSION)"
 
-# ---- olddeb-fetch (transitional) ------------------------------------------
-# fetch now ships in olddeb-base; this keeps `apt install olddeb-fetch` valid
-# without adding a new package that plain `apt upgrade` would refuse to pull.
-stage_common olddeb-fetch
-build olddeb-fetch all "olddeb-base (>= 12.4.2)" 1 "2.3.0+olddeb2"
+# ---- moth-lamp / moth-desk (scenario metapackages) -----------------------
+stage_common moth-lamp
+build moth-lamp all "moth-base (>= $VERSION)"
+stage_common moth-desk
+build moth-desk all \
+    "moth-base (>= $VERSION), moth-desktop (>= $VERSION), moth-browser (>= $VERSION)"
+
+# ---- transitional OldDeb 12 names ----------------------------------------
+# Empty packages at 13.0.0 so `apt upgrade` moves from olddeb-* to moth-*.
+build olddeb-base all "moth-base (>= $VERSION)"
+build olddeb-desktop all "moth-desktop (>= $VERSION)"
+build olddeb-browser all "moth-browser (>= $VERSION)"
+build olddeb-repo all "moth-repo (>= $VERSION)"
+build olddeb-fetch all "moth-base (>= $VERSION)"
 
 echo
 echo "Packages in $OUT"

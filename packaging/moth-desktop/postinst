@@ -1,0 +1,50 @@
+#!/bin/sh
+set -e
+
+chown -R root:root /usr/lib/deshell 2>/dev/null || true
+find /usr/lib/deshell -type d -name __pycache__ -prune -exec rm -rf {} + 2>/dev/null || true
+chmod 0755 /usr/bin/deshell 2>/dev/null || true
+
+# /etc/X11/xinit/xinitrc is owned by xinit, so it is shipped as
+# /usr/share/moth/xinitrc and placed here instead. Keep a backup if the
+# existing file is not a MOTH OS one (e.g. a hand-written session).
+if [ -f /usr/share/moth/xinitrc ]; then
+    install -d /etc/X11/xinit
+    if [ -f /etc/X11/xinit/xinitrc ] && \
+       ! grep -q 'deshell' /etc/X11/xinit/xinitrc 2>/dev/null; then
+        cp -a /etc/X11/xinit/xinitrc /etc/X11/xinit/xinitrc.moth-bak \
+            2>/dev/null || true
+    fi
+    install -m 0755 /usr/share/moth/xinitrc /etc/X11/xinit/xinitrc
+fi
+
+if command -v update-desktop-database >/dev/null 2>&1; then
+    update-desktop-database /usr/share/applications >/dev/null 2>&1 || true
+fi
+if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+    gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor \
+        >/dev/null 2>&1 || true
+fi
+
+# Upgrading a running system installs UDisks2 and polkitd after the session
+# started. udisksd then comes up without a PolicyKit authority and refuses
+# even removable-media mounts until it is restarted, so give it one now.
+if [ -d /run/systemd/system ]; then
+    systemctl start polkit.service >/dev/null 2>&1 || true
+    systemctl try-restart udisks2 >/dev/null 2>&1 || true
+fi
+
+# Drop live-only files and profile scripts left under the OldDeb 12 names.
+rm -f /usr/share/applications/olddeb-install.desktop \
+      /etc/polkit-1/rules.d/50-olddeb-live-installer.rules \
+      /etc/sudoers.d/olddeb-live \
+      /etc/profile.d/olddeb-desktop-autostart.sh
+
+# The installer launcher and its PolicyKit rule belong to live media. Create
+# them on a live session (including after an apt upgrade); remove leftovers on
+# installed systems.
+if [ -x /usr/lib/moth/live-installer-setup ]; then
+    /usr/lib/moth/live-installer-setup || true
+fi
+
+exit 0

@@ -1,0 +1,396 @@
+# MOTH OS 13 (bookworm)
+
+MOTH OS (飞蛾系统) is the continuation of OldDeb 12: Debian 12 based,
+command-line first, for old PCs. This medium also carries an optional
+graphical desktop: Xorg + Openbox + the deshell shell by default; Xfce, LXDE,
+LXQt, MATE, Cinnamon, KDE Plasma and GNOME can be chosen at install time. On
+amd64, the Yami Wayland shell (on sway) is also offered; it needs Internet
+access and more disk space.
+
+Version 13 keeps the OldDeb 12 base and the deshell desktop, and adds the
+unified MOTH "moth" look: a low-glare night palette with moon-white text and a
+fluorescent amber lamp accent, the MOTH // naming system, a **Dim / Low-Power
+mode** panel toggle, the **glow command palette** (`>ssh 30m`, `>dim`, ...),
+and the `mothctl` control center (`cocoon`, `lamp`, `dim`). OldDeb packages
+upgrade in place through the same signed APT repository.
+
+## Live session
+
+- user `user`, password `live`, autologin on tty1, passwordless `sudo`
+- consoles: tty1 and tty2–6 (Ctrl+Alt+F2 … F6)
+- desktop: run `startx` on tty1 (X + Openbox + deshell; 512 MB RAM recommended)
+
+## Desktop
+
+On an installed system with automatic login (the default), tty1 logs in as
+`user` and starts the chosen desktop automatically; Ctrl+Alt+F2 gives a
+console. The live medium stays on the text console: log in and run
+
+```sh
+startx
+```
+
+The default desktop is Openbox + deshell. The installers can also install
+Xfce, LXDE, LXQt, MATE, Cinnamon, KDE Plasma or GNOME from Debian instead;
+those choices need Internet access during installation. On amd64, **Yami**
+(https://github.com/Trendorin/yami) is available as a Wayland shell on sway:
+it installs the sway/Wayland packages from Debian and downloads Yami's signed
+prebuilt release from GitHub during installation. Yami is not available on
+i386, needs Internet access in the live session, and is a heavier install
+(roughly 0.7 GB of packages and dependencies in total, plus Yami binaries
+and the `cliphist` clipboard helper downloaded from GitHub).
+
+The choice is saved in `/etc/moth/desktop` (for example `DESKTOP=xfce` or
+`DESKTOP=yami`); edit that file to switch between already-installed desktops,
+then restart the session. For Yami, log in on tty1 and run `sway` (not
+`startx`); its launcher (`Mod+Space`), settings (`Mod+S`), lock (`Mod+Escape`),
+power menu (`Mod+Shift+E`) and terminal (`Mod+T` for kitty) are bound in
+`~/.config/sway/config` (`Mod` is the Super/Windows key), and `~/.local/bin`
+holds `yami`, `yami-shell`, `yami-agents` and `cliphist`. If `startx` is run
+while `DESKTOP=yami`, it prints a hint and exits.
+
+`Super+Space` opens the deshell launcher, right-clicking the desktop opens the
+Openbox menu. Programs found in the launcher include Terminal, PCManFM and, on
+the live medium, "Install MOTH OS to disk". Log out by closing deshell, or
+switch back to a text console with Ctrl+Alt+F2.
+
+The panel uses the MOTH palette: charcoal night backdrop, moon-white text and
+an amber lamp accent. It includes a **memory-pressure indicator** showing used
+RAM and the zram compression ratio (amber below 20% available memory, red
+below 10%; earlyoom acts at 5%). Click it for the breakdown, the top memory
+processes and a **Free Page Cache** button. Next to it, the **dim** pill is the
+Dim / Low-Power toggle.
+
+### Dim / Low-Power mode
+
+Dim mode switches the desktop to a darker low-glare palette, dims the panel
+indicators and slows background refreshes (the memory indicator reads `/proc`
+only every 30 seconds instead of every 5). Toggle it with:
+
+- the **dim** pill on the panel (`DIM` in an amber pill when active),
+- the launcher palette: `>dim` (toggle), `>dim on`, `>dim off`,
+- the terminal: `mothctl dim on|off|toggle|status` (no root needed).
+
+The state is per user and shared by all three through `~/.config/moth/dim`
+(`$XDG_CONFIG_HOME/moth/dim`; override with `MOTH_DIM_FILE`). It takes
+effect immediately and does not need a restart.
+
+### Glow command palette
+
+The launcher search doubles as a command palette: type `>` to list the MOTH
+control commands. Arguments after the command word are honoured:
+
+| Palette entry | What it does |
+|---|---|
+| `>wifi` | Open Settings on the Network page (scan/connect Wi-Fi) |
+| `>ssh` / `>ssh on` | Allow tcp/22 (persistent) and start sshd |
+| `>ssh 30m` | Allow tcp/22 for 30 minutes only (`s`/`m`/`h`/`d`, e.g. `1h30m`) |
+| `>ssh off` | Disable sshd and close tcp/22 |
+| `>ssh status` | Show SSH and firewall state in a terminal |
+| `>ram` | Memory details, top processes, free page cache |
+| `>status` | Open the `mothctl` control center |
+| `>firewall` | Show the default-deny firewall rules |
+| `>persist` | Live persistence setup (`mothctl persist-setup`) |
+| `>cocoon` / `>cocoon init` | Grow live persistence (`mothctl cocoon`) |
+| `>lamp` | Apply the home-LAN preset (SSH, Samba, CUPS, mDNS, rsync) |
+| `>lamp --dry-run` | Show the LAN preset plan without changing anything |
+| `>dim` / `>dim on|off|toggle` | Toggle or set Dim / Low-Power mode |
+| `>presets` | List hardware-revival presets |
+
+Without a default route the launcher shows **OFFLINE**, hides online-only
+entries such as the app store and browsers, and puts the MOTH OS Manual,
+Links2 and w3m first (their launcher entries start on the local copy of this
+manual). On a weak Wi-Fi link they move to the top instead of being hidden.
+The console prompt and MOTD use the matching `MOTH OS // 13` style.
+
+The default file manager is **PCManFM**: open it from the launcher or run
+`pcmanfm`. It is a small GTK file manager that stays usable on 256–512 MB.
+The desktop installs the helpers PCManFM needs, so the usual file-manager
+features work without extra packages:
+
+- **Trash**: "Move to Trash" and the Trash view (GVFS).
+- **Removable media**: USB sticks and external disks appear under Places,
+  mount when opened and can be ejected (GVFS + udisks2).
+- **Archives**: right-click an archive for "Extract Here"/"Extract To", or
+  select files and use "Compress"; xarchiver handles zip, tar, 7z and more.
+- **Network shares**: "Go > Network" and "Go > Connect to Server" browse
+  Windows/SMB, SFTP/SSH and NFS shares (gvfs-backends).
+- **Open Terminal Here**: in the Tools menu, using xterm.
+- **Authorisation**: lxpolkit starts with the session, so mounting an
+  internal disk or another privileged action can ask for a password.
+- **Places**: Documents, Downloads, Music, Pictures and Videos are created
+  on first login (xdg-user-dirs) and added to PCManFM's Places list once.
+
+The default browser is **Helium** on amd64 and **Firefox ESR** on i386. Helium
+has no 32-bit build, so the i386 edition ships Debian's Firefox instead.
+`xdg-open`, `x-www-browser` and `$BROWSER` all point at the right browser.
+Links2 and w3m remain available for low-RAM or text-only use.
+
+## Languages
+
+MOTH OS installs every Debian locale (`locales-all`) and Noto fonts for Latin,
+Greek, Cyrillic, Arabic, Hebrew, Armenian, Georgian, Indic, Southeast Asian and
+other scripts, plus Noto CJK and colour emoji. IBus engines for Chinese,
+Japanese, Korean, Indic and many other input methods start with the desktop.
+
+Pick a language and keyboard layout:
+
+```sh
+sudo moth-language                 # menu of common languages
+sudo moth-language de_DE.UTF-8 de  # or set both directly
+moth-language --list               # every locale and XKB layout
+moth-language --current
+```
+
+The installer asks for the language and keyboard too. Log out and log in again
+(or reboot) after changing the locale; the keyboard layout applies immediately
+inside a running X session. PCManFM, Openbox and the other GTK applications use
+the translation shipped with their packages. Use `ibus-setup` to choose input
+engines; Helium's own interface remains English.
+
+## Settings
+
+Start **Settings** from the launcher, or run `moth-settings` in a graphical
+session. It has pages for:
+
+- **Language** — every installed locale and XKB layout; same files as
+  `moth-language`.
+- **Appearance** — wallpaper, accent colour, panel position, height and font
+  size. Saved to `~/.config/deshell/config.toml`; log out and back in to apply.
+  Older configs are migrated automatically to the MOTH palette and gain the
+  `dim` panel module (`modules_version = 3`).
+- **Display** — resolution and rotation for a connected screen, saved to
+  `~/.config/moth/display.conf` and reapplied by the X session.
+- **Network** — interface status, Wi-Fi scan and WPA/WPA2 or open connection.
+  Passwords are passed to `wifi-connect` on stdin, not on the command line.
+- **Date & Time** — time zone and automatic network time.
+- **About** — MOTH OS, Debian, kernel, CPU, memory, disk and project links.
+
+System changes ask for authentication through PolicyKit (the lxpolkit agent).
+A single page can be opened directly, for example `moth-settings display`.
+
+## Network
+
+```sh
+ip -br a
+sudo wifi-connect "SSID" "password"
+sudo mothctl ssh on              # allow tcp/22 and start sshd; or: >ssh in the launcher
+sudo mothctl ssh on --temp 30m   # temporary window, expires by itself
+```
+
+SSH is installed but off by default.
+
+## Control center: `mothctl`
+
+`mothctl` is a small static binary (amd64 and i386, no runtime dependencies)
+that gives the console a single control center. `olddeb` remains as a
+compatibility shim for OldDeb 12 command lines:
+
+```sh
+mothctl                         # interactive dashboard (TUI on a terminal)
+mothctl status [--json]         # architecture, memory/zram, firewall, persistence
+mothctl mem [show|top [N]|drop] # memory details, top processes, drop page cache
+mothctl firewall list|allow|deny|apply
+mothctl ssh on [--temp 30m]|off|status
+mothctl cocoon [init]           # grow live persistence (same as persist-setup)
+mothctl lamp [--dry-run]        # apply the 'lan' home-LAN preset
+mothctl dim on|off|toggle|status
+mothctl preset list|info|apply
+mothctl version
+```
+
+`cocoon` and `lamp` are also installed as wrappers (`/usr/bin/cocoon`,
+`/usr/bin/lamp`) for `mothctl cocoon` and `mothctl lamp`.
+
+The dashboard shows the architecture (i386/amd64, SSE2), zram compression,
+allowed firewall ports and the persistence mode. Up/Down or `j`/`k` select a
+service, Enter toggles its persistent firewall allow, `d` drops page cache, `s`
+toggles SSH, `r` refreshes and `p` starts persistence setup. Read-only views
+work as any user; changes need root (`sudo` or `pkexec mothctl`). Without a
+terminal `mothctl` prints the plain status text.
+
+## Firewall
+
+Inbound connections are denied by default by `moth-firewall.service`
+(nftables). Loopback, replies to outgoing connections, ping and DHCP are
+allowed. SSH is installed but off, and stays closed until you allow it:
+
+```sh
+sudo mothctl ssh on                    # allow tcp/22 and start sshd
+# or in two steps:
+sudo mothctl firewall allow ssh        # persistent allow for tcp/22
+sudo systemctl start ssh
+```
+
+`sudo mothctl firewall allow <service|port> [--temp 30m]` also accepts the
+named services `http`, `https`, `dns`, `mdns`, `samba`, `cups`, `rsync`, `vnc`
+and `rdp`, or raw ports such as `22`, `tcp/8080` or `udp/5353`. Persistent
+rules live in `/etc/moth/firewall.allowed` and temporary rules in
+`/run/moth-firewall.temp` (they expire on their own). `mothctl firewall list`
+shows both, `sudo mothctl firewall deny <target>` removes them, and
+`sudo systemctl reload moth-firewall` re-applies the ruleset. The base file
+`/etc/moth/firewall.nft` stays the default-deny ruleset and normally needs
+no edits.
+
+## Presets and scenarios
+
+Hardware-revival presets are small files in `/usr/share/moth/presets/`.
+`mothctl preset list` shows them, `mothctl preset info <name>` explains the
+packages, services and firewall rules, and `sudo mothctl preset apply <name>`
+applies one (`--dry-run` only prints the plan). `sudo mothctl lamp` (or the
+`lamp` wrapper / `>lamp`) is the friendly shortcut for the `lan` preset.
+
+| Preset | For | Includes |
+|---|---|---|
+| `rescue` | failing disks and rescue work | smartmontools, testdisk, gddrescue, memtester, stress-ng, sleuthkit, cryptsetup, ntfs-3g, dosfstools, e2fsprogs, xfsprogs, btrfs-progs, exfatprogs, rsync |
+| `writer` | minimal terminal, writing and retro development | wordgrinder, neovim, vim, tmux, mc, calcurse, newsboat, tig, git, gcc, make, gdb, python3, minicom, picocom, frotz |
+| `lan` | home LAN node | Samba, CUPS, Avahi, rsync; enables `smbd`, `nmbd`, `avahi-daemon` and `cups`; allows `ssh`, `samba`, `cups` and `mdns` through the firewall |
+
+Two metapackages describe the two everyday roles of a MOTH machine:
+`moth-lamp` (the low-power CLI scenario: `moth-base` plus `lamp`/`dim`) and
+`moth-desk` (`moth-base` + `moth-desktop` + `moth-browser`, the full desktop).
+
+## Persistence: `cocoon`
+
+Create an ext4 partition labelled `persistence` with `/ union` in
+`persistence.conf`; the command line already contains `persistence`, so
+changes under `/` survive reboots. On the live medium `mothctl cocoon` (or the
+`cocoon` wrapper / `>cocoon`) prepares a USB stick or spare partition for you:
+
+```sh
+sudo mothctl cocoon                # or: sudo mothctl persist-setup
+mothctl status                     # shows Persistence: active after a reboot
+```
+
+It erases the chosen device, writes `/persistence.conf`, and asks you to
+reboot. `--device /dev/sdX` selects a device directly and `--dry-run` only
+prints the plan. `cocoon init` is accepted as the same step. The installed
+marker lives at `/etc/moth/installed`.
+
+## Updates
+
+MOTH OS components come from the MOTH OS apt repository (same URL and signing
+key as OldDeb), already configured:
+
+```sh
+sudo apt update && sudo apt upgrade
+```
+
+`apt` installs new packages needed by an upgrade; `apt-get upgrade` does not,
+so use `sudo apt upgrade` (not `apt-get upgrade`) if a release adds a package
+such as PCManFM. If a newly installed application does not appear in the
+launcher, restart the desktop session: deshell scans applications at startup.
+
+The repository packages are:
+
+For new installs: `moth-base`, `moth-desktop`, `moth-browser`, `moth-keyring`,
+`moth-repo`, `moth-lamp`, `moth-desk`. `moth-repo` depends on `moth-keyring`.
+
+The repository `Release` is signed by the archive key; the key identity and
+fingerprint are deliberately unchanged from OldDeb:
+
+```
+OldDeb Archive Signing Key <olddeb@users.noreply.github.com>
+Fingerprint: DC18 1961 AEEF C176 D809  917A 54A9 58D0 051A 5060
+```
+
+The keyring is at `/usr/share/keyrings/moth-archive-keyring.gpg` and
+`/etc/apt/sources.list.d/moth.list` uses
+`deb [signed-by=/usr/share/keyrings/moth-archive-keyring.gpg] https://qqqqr250.github.io/olddeb/repo ./`.
+Check the installed key with
+`gpg --show-keys --with-fingerprint /usr/share/keyrings/moth-archive-keyring.gpg`;
+a copy is also published in the repository directory. On older systems run
+`sudo moth-enable-repo` once to write the signed-by sources line (and
+`--install` to also install/upgrade the packages).
+
+### Upgrading from OldDeb 12
+
+A normal `sudo apt update && sudo apt upgrade` migrates the system:
+
+- `olddeb-base`, `olddeb-desktop`, `olddeb-browser`, `olddeb-repo` and
+  `olddeb-fetch` are empty transitional packages at 13.0.0 that depend on
+  `moth-base`, `moth-desktop`, `moth-browser`, `moth-repo` and `moth-base`.
+- The new packages use `Breaks`/`Replaces: olddeb-* (<< 13.0.0)`, so dpkg
+  replaces the OldDeb-owned files cleanly; the transitional packages can be
+  removed once the upgrade is done.
+- `moth-base`'s postinst migrates the state in `/etc/olddeb` to `/etc/moth`
+  (`firewall.allowed`, `desktop`, `installed` and a legacy `firewall.nft`).
+  Existing `/etc/moth` files always win.
+- `moth-repo`'s postinst removes `/etc/apt/sources.list.d/olddeb.list` and the
+  old `/usr/share/keyrings/olddeb-archive-keyring.gpg`, and switches to
+  `/etc/apt/sources.list.d/moth.list` signed by `moth-keyring`.
+- Desktop and launcher entries, icons, services (`moth-firewall.service`,
+  `moth-resolv.service`), profile/sysctl/journald files and Python modules are
+  renamed from `olddeb-*`/`olddeb_*` to `moth-*`/`moth_*`. `/usr/bin/olddeb`
+  stays as a compatibility shim that forwards to `mothctl`.
+
+Upgrading a live session runs in RAM: the language packages install about
+750 MB, so give the live session about 2.5 GB. On an installed system the
+packages go to disk, so 512 MB is still enough; install first if the live
+upgrade runs out of space.
+
+## Install to disk
+
+On the live desktop, open **Install MOTH OS to disk** from the launcher (or
+run `moth-installer`). The graphical wizard asks for the target disk, computer
+name, user password, language and keyboard layout, then shows a summary before
+anything is written. It installs GRUB and shows the progress of each stage.
+The same options — desktop environment, automatic desktop login, SSH and LUKS
+encryption — are available in the wizard.
+
+The desktop environment defaults to the included Openbox + deshell. Choosing
+Xfce, LXDE, LXQt, MATE, Cinnamon, KDE Plasma or GNOME downloads it from Debian
+during installation, so it needs Internet access in the live session. No
+display manager is installed; the chosen session still starts through the tty1
+autologin and `startx`. On amd64, Yami (Wayland on sway) is also offered; it
+needs Internet access and more disk space, its shell is downloaded from GitHub
+during installation, and it starts with `sway` instead of `startx`.
+
+On the console, run:
+
+```sh
+sudo install-to-disk
+```
+
+The text installer asks the same questions in a terminal. Everything on the
+target disk is erased. By default the installed system autologins `user` on
+tty1 and starts the desktop; choose manual login to keep the text console.
+`sudo` always asks for the password. The default hostname is `moth`.
+
+To encrypt the system, enable encryption in the wizard (or answer yes to the
+LUKS question in the text installer). The installer creates a small
+unencrypted `/boot` partition and puts the rest of the system in a LUKS2
+container; GRUB loads the kernel from `/boot` and the initramfs asks for your
+encryption passphrase at every boot. The passphrase is separate from the user
+password. Encryption needs `cryptsetup` and `cryptsetup-initramfs`; the
+installer offers to fetch them if the live medium does not already include
+them, so this step needs network access on older media.
+
+## Fetch
+
+`fetch` shows an animated 3D MOTH logo with live system information. It is
+included in `moth-base`, so a normal upgrade delivers it:
+
+```sh
+sudo apt update && sudo apt upgrade
+fetch
+```
+
+`olddeb-fetch` is a small transitional package that keeps the documented
+`apt install olddeb-fetch` command working; it just installs `moth-base`. The
+logo is `/etc/fetch/logo.txt`; put your own ASCII art in
+`~/.config/fetch/logo.txt` to override it. `fetch --help` lists the options
+(`--frames`, `--duration`, `--size`, `--no-info`, ...).
+
+## Low-RAM machines
+
+zram (50 %, zstd), earlyoom and volatile journald are enabled. Check with
+`sudo zramctl ; free -h`, the **memory indicator** on the deshell panel, or
+`mothctl mem` (`sudo mothctl mem drop` frees clean page cache when memory is
+tight). Dim / Low-Power mode (`mothctl dim toggle`) further reduces the
+desktop's own background activity.
+
+## More
+
+- https://qqqqr250.github.io/olddeb/
+- https://github.com/qqqqr250/olddeb

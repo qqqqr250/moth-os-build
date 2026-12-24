@@ -1,0 +1,18 @@
+Package: moth-base
+Version: @VERSION@
+Architecture: all
+Maintainer: MOTH OS <olddeb@users.noreply.github.com>
+Installed-Size: @SIZE@
+Depends: @DEPENDS@
+Breaks: olddeb-base (<< 13.0.0), olddeb-fetch (<< 13.0.0)
+Replaces: olddeb-base (<< 13.0.0), olddeb-fetch (<< 13.0.0)
+Section: misc
+Priority: optional
+Homepage: https://github.com/qqqqr250/olddeb
+Description: MOTH OS base system helpers
+ Installer, Wi-Fi helper, low-RAM tuning (zram, earlyoom, journald), a
+ default-deny inbound firewall, branding, all Debian locales, the
+ moth-language selection tool, the fetch terminal tool and the static
+ mothctl control center (dashboard, firewall, SSH, cocoon persistence,
+ presets, lamp and dim modes) for MOTH OS, a Debian 12 based system for
+ old PCs.

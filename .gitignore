@@ -11,5 +11,5 @@ probe-*.txt
 config/includes.chroot/usr/lib/deshell/**/__pycache__/
 
 # Rust control-center build outputs
-tools/olddeb/target/
-tools/olddeb/Cargo.lock
+tools/mothctl/target/
+tools/mothctl/Cargo.lock

@@ -1,0 +1,4 @@
+#!/bin/sh
+# MOTH OS compatibility shim for scripts written against OldDeb 12's `olddeb`
+# control center. New tools should call `mothctl` directly.
+exec /usr/bin/mothctl "$@"

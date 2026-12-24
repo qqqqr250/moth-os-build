@@ -1,0 +1,13 @@
+Package: moth-desk
+Version: @VERSION@
+Architecture: all
+Maintainer: MOTH OS <olddeb@users.noreply.github.com>
+Installed-Size: @SIZE@
+Depends: @DEPENDS@
+Section: misc
+Priority: optional
+Homepage: https://github.com/qqqqr250/olddeb
+Description: MOTH OS desktop scenario
+ The full desktop scenario: pulls in moth-base, moth-desktop (Openbox +
+ deshell, MOTH Settings and Store) and the default browser (moth-browser).
+ This is the set the live ISO and the upgrade repository carry.

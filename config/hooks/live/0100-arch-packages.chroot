@@ -10,7 +10,7 @@ if [ "$ARCH" = "amd64" ]; then
 fi
 
 # Services needed on old/low-RAM machines.
-systemctl enable olddeb-resolv.service
+systemctl enable moth-resolv.service
 systemctl enable dhcpcd.service
 systemctl enable zramswap.service
 systemctl enable earlyoom.service

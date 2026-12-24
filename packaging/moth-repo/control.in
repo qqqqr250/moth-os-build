@@ -1,0 +1,16 @@
+Package: moth-repo
+Version: @VERSION@
+Architecture: all
+Maintainer: MOTH OS <olddeb@users.noreply.github.com>
+Installed-Size: @SIZE@
+Depends: @DEPENDS@
+Breaks: olddeb-repo (<< 13.0.0)
+Replaces: olddeb-repo (<< 13.0.0)
+Section: misc
+Priority: optional
+Homepage: https://github.com/qqqqr250/olddeb
+Description: MOTH OS apt repository
+ Adds the signed MOTH OS package repository, depends on its archive keyring
+ (moth-keyring) and ships the moth-enable-repo helper, so MOTH OS components
+ (desktop, browser, base files) update in place with apt instead of needing
+ a reinstall.

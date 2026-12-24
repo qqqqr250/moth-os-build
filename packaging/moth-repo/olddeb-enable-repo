@@ -1,0 +1,5 @@
+#!/bin/sh
+# MOTH OS compatibility shim for OldDeb 12's `olddeb-enable-repo`.
+# The repository URL and signing key are unchanged; new installs use
+# `moth-enable-repo`.
+exec /usr/bin/moth-enable-repo "$@"

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=w3m
+GenericName=Text web browser
+Comment=Terminal web browser that works well on slow links (starts on the local manual)
+Exec=xterm -fa Monospace -fs 11 -T "w3m" -e w3m /usr/share/doc/moth/README.md
+Icon=applications-internet
+Terminal=false
+Categories=Network;WebBrowser;
+Keywords=w3m;browser;web;offline;low-ram;text;terminal;

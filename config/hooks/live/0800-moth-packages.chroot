@@ -1,0 +1,23 @@
+#!/bin/sh
+# Install the locally built moth-* packages into the image.
+#
+# They carry the same files as includes.chroot, but with dpkg ownership, so
+# the installed system can update them later through the MOTH OS apt
+# repository. scripts/build.sh stages the matching .debs next to this hook.
+set -e
+
+DIR=/var/cache/moth-debs
+
+if [ ! -d "$DIR" ]; then
+    echo "moth packages: nothing staged, skipping"
+    exit 0
+fi
+
+# moth-base ships fetch and mothctl, so there is no separate dependency to
+# install first; dpkg configures the whole set in dependency order.
+dpkg -i "$DIR"/*.deb
+rm -rf "$DIR"
+
+# moth-base's postinst writes the installed-system MOTD; put the live one
+# back so the ISO keeps its install/wifi instructions.
+/usr/lib/moth/write-live-motd

@@ -1,8 +1,9 @@
 """Launcher: a searchable application grid, shown as a centred card.
 
 The search entry doubles as a tiny command palette: a query starting with
-``>`` lists the OldDeb control commands from :mod:`commands` instead of
-applications. Network state from :mod:`netmode` reorders the launcher when
+``>`` lists the MOTH control commands from :mod:`commands` instead of
+applications (with optional arguments such as ``>ssh 30m`` or ``>dim on``).
+Network state from :mod:`netmode` reorders the launcher when
 the connection is weak and hides online-only entries when it is offline.
 """
 
@@ -28,7 +29,7 @@ log = logging.getLogger(__name__)
 ICON_PIXELS = 48
 COLUMNS = 6
 CARD_TOP = 72
-BRAND = "OLDEB // LAUNCHER"
+BRAND = "MOTH // LAUNCHER"
 SEARCH_HINT = "Search apps or type > for commands…"
 
 
@@ -346,6 +347,7 @@ class Launcher(Gtk.Window):
             self.flow.unselect_all()
 
     def _filter_commands(self, query: str) -> None:
+        _head, args = commands.split_query(query)
         self._commands = commands.match(query)
         found = self._cmd_list.get_row_at_index(0)
         while found is not None:
@@ -355,6 +357,7 @@ class Launcher(Gtk.Window):
         for cmd in self._commands:
             row = Gtk.ListBoxRow()
             row.command = cmd  # type: ignore[attr-defined]
+            row.arguments = args  # type: ignore[attr-defined]
             row.get_style_context().add_class("launcher-cmd-row")
             box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
             title = Gtk.Label(label=f">{cmd.name} - {cmd.title}")
@@ -446,7 +449,10 @@ class Launcher(Gtk.Window):
         return False
 
     def _on_cmd_activated(self, _list, row) -> None:
-        self._run_command(row.command)  # type: ignore[attr-defined]
+        self._run_command(
+            row.command,  # type: ignore[attr-defined]
+            getattr(row, "arguments", ()),
+        )
 
     def _on_search_activate(self, _entry) -> None:
         self._activate_selected()
@@ -460,7 +466,10 @@ class Launcher(Gtk.Window):
             if row is None:
                 row = self._cmd_list.get_row_at_index(0)
             if row is not None:
-                self._run_command(row.command)  # type: ignore[attr-defined]
+                self._run_command(
+                    row.command,  # type: ignore[attr-defined]
+                    getattr(row, "arguments", ()),
+                )
             return
         selected = self.flow.get_selected_children()
         if selected:
@@ -473,7 +482,7 @@ class Launcher(Gtk.Window):
 
     # -- launching -----------------------------------------------------
 
-    def _run_command(self, cmd: commands.Command) -> None:
+    def _run_command(self, cmd: commands.Command, args=()) -> None:
         if cmd.action == "ram" and self.on_ram is not None:
             try:
                 if self.on_ram():
@@ -481,9 +490,11 @@ class Launcher(Gtk.Window):
                     return
             except Exception:
                 log.exception("ram palette action failed")
-        argv = commands.argv_for(cmd.action)
+        argv = commands.argv_for(cmd.action, tuple(args))
         if not argv:
-            log.warning("palette command %s has no action", cmd.name)
+            log.warning(
+                "palette command %s %s has no action", cmd.name, " ".join(args)
+            )
             return
         try:
             subprocess.Popen(

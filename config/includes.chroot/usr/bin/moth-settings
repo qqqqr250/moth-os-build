@@ -1,0 +1,4 @@
+#!/bin/sh
+# Launch the MOTH OS control center.
+export PYTHONPATH="/usr/lib/moth${PYTHONPATH:+:$PYTHONPATH}"
+exec python3 -m moth_settings "$@"

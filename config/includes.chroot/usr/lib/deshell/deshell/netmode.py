@@ -9,7 +9,7 @@ Modes:
   offline - no default route
 
 In ``offline`` mode the launcher hides online-only entries (app store,
-browsers) and puts local tools first (Links2, w3m, the OldDeb manual). In
+browsers) and puts local tools first (Links2, w3m, the MOTH manual). In
 ``weak`` mode those local tools still come first, while online entries move
 to the end of the list instead of disappearing.
 """
@@ -34,9 +34,9 @@ WEAK_QUALITY = 35.0
 # connection is missing or weak.
 OFFLINE_PRIORITY_IDS = frozenset(
     {
-        "olddeb-manual.desktop",
-        "olddeb-links2.desktop",
-        "olddeb-w3m.desktop",
+        "moth-manual.desktop",
+        "moth-links2.desktop",
+        "moth-w3m.desktop",
         "links2.desktop",
         "w3m.desktop",
     }
@@ -46,7 +46,7 @@ OFFLINE_PRIORITY_EXECS = frozenset({"links2", "xlinks2", "w3m"})
 # Entries that are useless (or nearly so) without a network.
 ONLINE_ENTRY_IDS = frozenset(
     {
-        "olddeb-store.desktop",
+        "moth-store.desktop",
         "helium.desktop",
         "firefox.desktop",
         "firefox-esr.desktop",
@@ -54,7 +54,7 @@ ONLINE_ENTRY_IDS = frozenset(
 )
 ONLINE_EXEC_NAMES = frozenset(
     {
-        "olddeb-store",
+        "moth-store",
         "helium",
         "firefox",
         "firefox-esr",
@@ -194,18 +194,18 @@ def mode_label(mode: str) -> str:
 
 
 def header_text(width: int, height: int, clock: str, mode: str) -> str:
-    return f"OLDEB // {int(width)}x{int(height)} // {clock} // {mode_label(mode)}"
+    return f"MOTH // {int(width)}x{int(height)} // {clock} // {mode_label(mode)}"
 
 
 def mode_hint(mode: str) -> str:
     if mode == MODE_OFFLINE:
         return (
-            "Offline: online apps are hidden. Links2, w3m and the OldDeb "
+            "Offline: online apps are hidden. Links2, w3m and the MOTH "
             "manual are at the top."
         )
     if mode == MODE_WEAK:
         return (
-            "Weak network: local tools (Links2, w3m, OldDeb manual) come "
+            "Weak network: local tools (Links2, w3m, MOTH manual) come "
             "first; browsers and the app store are at the end."
         )
     return ""

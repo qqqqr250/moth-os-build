@@ -4,7 +4,7 @@ Shows used RAM and the zram compression ratio from /proc/meminfo and
 /sys/block/zram*/mm_stat. The indicator turns amber when available memory
 drops below 20% and red below 10% (earlyoom is set to act at 5%). Clicking
 opens a popup with the breakdown, the top memory processes and a button that
-drops clean page cache through ``pkexec /usr/bin/olddeb mem drop``.
+drops clean page cache through ``pkexec /usr/bin/mothctl mem drop``.
 """
 
 from __future__ import annotations
@@ -18,6 +18,7 @@ import gi
 gi.require_version("Gtk", "3.0")
 from gi.repository import GLib, Gtk  # noqa: E402
 
+from ... import lowpower  # noqa: E402
 from ...meminfo import (  # noqa: E402
     PRESSURE_HOT,
     PRESSURE_OK,
@@ -38,9 +39,10 @@ from ..popup import PanelPopup  # noqa: E402
 log = logging.getLogger(__name__)
 
 UPDATE_SECONDS = 5
+DIM_SKIP_TICKS = 6  # in Dim mode read /proc only every 6th tick (30 s)
 TOP_PROCESSES = 5
 PROC_ROOT = "/proc"
-CACHE_DROP_CMD = ("pkexec", "/usr/bin/olddeb", "mem", "drop")
+CACHE_DROP_CMD = ("pkexec", "/usr/bin/mothctl", "mem", "drop")
 
 
 def earlyoom_running(proc_root: str | Path = PROC_ROOT) -> bool | None:
@@ -74,6 +76,7 @@ class Memory(Gtk.Button):
 
         self._level = PRESSURE_OK
         self._popup: PanelPopup | None = None
+        self._ticks = 0
 
         self._icon = Gtk.Image.new_from_icon_name(
             "utilities-system-monitor-symbolic", Gtk.IconSize.MENU
@@ -100,7 +103,7 @@ class Memory(Gtk.Button):
         card.get_style_context().add_class("popup-card")
         card.set_size_request(380, -1)
 
-        title = Gtk.Label(label="OLDEB // MEMORY")
+        title = Gtk.Label(label="MOTH // MEMORY")
         title.get_style_context().add_class("popup-title")
         title.set_xalign(0.0)
         card.pack_start(title, False, False, 0)
@@ -173,6 +176,10 @@ class Memory(Gtk.Button):
     # -- refresh --------------------------------------------------------
 
     def _refresh(self) -> bool:
+        # Dim / Low-Power mode: keep the indicator but poll /proc far less.
+        self._ticks += 1
+        if lowpower.is_dim() and self._ticks % DIM_SKIP_TICKS != 0:
+            return True
         state = read_memory()
         if state is None:
             self.set_no_show_all(True)
@@ -225,14 +232,14 @@ class Memory(Gtk.Button):
                 start_new_session=True,
             )
         except OSError as exc:
-            log.warning("could not run olddeb mem drop: %s", exc)
+            log.warning("could not run mothctl mem drop: %s", exc)
             self._pop_status.set_text(
-                "Could not start pkexec /usr/bin/olddeb mem drop"
+                "Could not start pkexec /usr/bin/mothctl mem drop"
             )
             self._pop_status.show()
             return
         self._pop_status.set_text(
-            "Asked olddeb to drop clean page cache; memory updates in a moment."
+            "Asked mothctl to drop clean page cache; memory updates in a moment."
         )
         self._pop_status.show()
         GLib.timeout_add(1500, self._refresh)

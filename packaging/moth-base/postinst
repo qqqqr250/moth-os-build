@@ -1,0 +1,168 @@
+#!/bin/sh
+set -e
+
+# Migrate state from the OldDeb 12 layout (/etc/olddeb) to MOTH OS (/etc/moth).
+# Existing /etc/moth state always wins.
+if [ -d /etc/olddeb ]; then
+    install -d /etc/moth
+    for item in firewall.allowed desktop installed; do
+        if [ -e "/etc/olddeb/$item" ] && [ ! -e "/etc/moth/$item" ]; then
+            cp -a "/etc/olddeb/$item" "/etc/moth/$item"
+        fi
+    done
+    # firewall.nft is a conffile shipped by moth-base, so /etc/moth/firewall.nft
+    # already exists here. Migrate a customised OldDeb ruleset when the new
+    # file is untouched (still matches the shipped checksum); an edited copy in
+    # /etc/moth wins.
+    if [ -f /etc/olddeb/firewall.nft ]; then
+        shipped="$(dpkg-query -W -f='${Conffiles}\n' moth-base 2>/dev/null |
+            awk '$2 == "/etc/moth/firewall.nft" { print $1; exit }')"
+        current="$(md5sum /etc/moth/firewall.nft 2>/dev/null | awk '{ print $1 }')"
+        if [ ! -f /etc/moth/firewall.nft ] ||
+           { [ -n "$shipped" ] && [ "$shipped" = "$current" ]; }; then
+            cp -a /etc/olddeb/firewall.nft /etc/moth/firewall.nft
+        fi
+    fi
+    for item in firewall.allowed firewall.nft desktop installed; do
+        if [ -e "/etc/moth/$item" ]; then
+            rm -f "/etc/olddeb/$item"
+        fi
+    done
+    rmdir /etc/olddeb 2>/dev/null || true
+fi
+
+# The package targets installed systems; the live session gets its MOTD from
+# the live-build hook. Regenerate both files so upgrades pick up new wording.
+case "$(dpkg --print-architecture)" in
+    amd64) BROWSER_NAME="Helium" ;;
+    i386)  BROWSER_NAME="Firefox ESR" ;;
+    *)     BROWSER_NAME="none" ;;
+esac
+
+if [ -d /run/systemd/system ]; then
+    systemctl enable zramswap.service >/dev/null 2>&1 || true
+    systemctl enable earlyoom.service >/dev/null 2>&1 || true
+fi
+
+# Enable the default-deny firewall and the resolv.conf guard, but do not start
+# them here: on an upgrade that could cut an active SSH session. They load at
+# the next boot.
+if command -v deb-systemd-helper >/dev/null 2>&1; then
+    deb-systemd-helper enable moth-firewall.service >/dev/null 2>&1 || true
+    deb-systemd-helper enable moth-resolv.service >/dev/null 2>&1 || true
+else
+    install -d /etc/systemd/system/sysinit.target.wants
+    ln -sf /usr/lib/systemd/system/moth-firewall.service \
+        /etc/systemd/system/sysinit.target.wants/moth-firewall.service
+    ln -sf /etc/systemd/system/moth-resolv.service \
+        /etc/systemd/system/sysinit.target.wants/moth-resolv.service
+fi
+
+# Drop enablement symlinks and profile scripts left by the OldDeb 12 names
+# (the old scripts are not conffiles, but may be unowned copies on installed
+# systems; the browser environment file came from the old live-build hook).
+rm -f /etc/systemd/system/sysinit.target.wants/olddeb-resolv.service \
+      /etc/systemd/system/sysinit.target.wants/olddeb-firewall.service \
+      /etc/systemd/system/multi-user.target.wants/olddeb-resolv.service \
+      /etc/profile.d/olddeb-browser.sh \
+      /etc/profile.d/olddeb-prompt.sh
+
+# Persistent firewall allows live in /etc/moth/firewall.allowed and are
+# managed by `mothctl firewall allow|deny`; seed the file with its header.
+install -d /etc/moth
+if [ ! -e /etc/moth/firewall.allowed ]; then
+    cat > /etc/moth/firewall.allowed <<'EOF'
+# MOTH OS persistent firewall allow rules, one service or port per line.
+# Managed with: sudo mothctl firewall allow|deny <service|port>
+# View rules:   mothctl firewall list
+EOF
+fi
+
+# These two files are conffiles of earlyoom and zram-tools. Edit the settings
+# in place rather than shipping the files and fighting dpkg over ownership.
+set_conf() {
+    file="$1" key="$2" value="$3"
+    if [ ! -f "$file" ]; then
+        printf '%s=%s\n' "$key" "$value" > "$file"
+    elif grep -q "^$key=" "$file"; then
+        sed -i "s|^$key=.*|$key=$value|" "$file"
+    else
+        printf '%s=%s\n' "$key" "$value" >> "$file"
+    fi
+}
+
+set_conf /etc/default/earlyoom EARLYOOM_ARGS '"-m 5 -s 5"'
+set_conf /etc/default/zramswap ALGO zstd
+set_conf /etc/default/zramswap PERCENT 50
+set_conf /etc/default/zramswap PRIORITY 100
+
+if [ -d /run/live ] && [ -x /usr/lib/moth/write-live-motd ]; then
+    # Upgrading inside the live session must keep the live MOTD.
+    /usr/lib/moth/write-live-motd
+else
+
+DESKTOP=deshell
+if [ -r /etc/moth/desktop ]; then
+    # shellcheck disable=SC1091
+    . /etc/moth/desktop
+fi
+case "${DESKTOP:-deshell}" in
+    xfce)     DESKTOP_NAME="Xfce 4" ;;
+    lxde)     DESKTOP_NAME="LXDE" ;;
+    lxqt)     DESKTOP_NAME="LXQt" ;;
+    mate)     DESKTOP_NAME="MATE" ;;
+    cinnamon) DESKTOP_NAME="Cinnamon" ;;
+    plasma)   DESKTOP_NAME="KDE Plasma" ;;
+    gnome)    DESKTOP_NAME="GNOME" ;;
+    yami)     DESKTOP_NAME="Yami" ;;
+    *)        DESKTOP_NAME="Openbox + deshell" ;;
+esac
+
+if [ -f /etc/moth/installed ]; then
+    DESKTOP_LINE="starts automatically on tty1 (Ctrl+Alt+F2 for a console)"
+elif [ "$DESKTOP_NAME" = "Openbox + deshell" ]; then
+    DESKTOP_LINE="startx   (Openbox + deshell, needs 512 MB RAM)"
+elif [ "${DESKTOP:-deshell}" = yami ]; then
+    DESKTOP_LINE="sway     ($DESKTOP_NAME, Wayland)"
+else
+    DESKTOP_LINE="startx   ($DESKTOP_NAME)"
+fi
+
+if [ -e /etc/systemd/system/multi-user.target.wants/ssh.service ] ||
+   [ -e /etc/systemd/system/sshd.service ]; then
+    SSH_LINE="enabled on boot (sudo mothctl ssh off to close)"
+else
+    SSH_LINE="disabled (sudo mothctl ssh on)"
+fi
+
+if [ -f /etc/crypttab ] && grep -q '^cryptroot' /etc/crypttab; then
+    ENCRYPT_LINE="LUKS (passphrase at boot)"
+else
+    ENCRYPT_LINE="none"
+fi
+
+cat > /etc/motd <<EOF
+
+  MOTH OS // 13 (bookworm)
+  ========================
+
+  Desktop:           $DESKTOP_NAME
+  Session:           $DESKTOP_LINE
+  Browser:           $BROWSER_NAME
+  Network:           ip -br a ; cat /etc/resolv.conf
+  SSH:               $SSH_LINE
+  Encryption:        $ENCRYPT_LINE
+  Firewall:          default-deny inbound (mothctl firewall list)
+  Low-RAM status:    mothctl mem    (or: sudo zramctl ; free -h)
+  Dim / Low-Power:   mothctl dim toggle   (or the panel dim button)
+  Updates:           sudo apt update && sudo apt upgrade
+  Control center:    mothctl        (sudo mothctl: firewall, ssh, cocoon, lamp)
+  Presets:           mothctl preset list
+
+  User: user   (sudo asks for the password)
+  Docs: /usr/share/doc/moth/README.md
+
+EOF
+fi
+
+exit 0

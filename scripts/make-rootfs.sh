@@ -4,7 +4,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ARCH="${1:-i386}"
-WORK="${WORK:-/var/tmp/olddeb-build}"
+WORK="${WORK:-/var/tmp/moth-build}"
 
 if [ "$(id -u)" -ne 0 ]; then
     exec sudo -E -- "$0" "$@"
@@ -30,7 +30,7 @@ rm -rf "$CHROOT"/var/lib/apt/lists/*
 rm -f "$CHROOT"/var/cache/apt/*.bin "$CHROOT"/var/cache/apt/archives/*.deb
 
 mkdir -p "$ROOT/out"
-OUT="$ROOT/out/olddeb-12-$ARCH-rootfs.tar.zst"
+OUT="$ROOT/out/moth-13-$ARCH-rootfs.tar.zst"
 
 TMP="$(mktemp)"
 trap 'rm -f "$TMP"' EXIT
@@ -40,9 +40,9 @@ tar -C "$CHROOT" --xattrs --acls --numeric-owner \
     --exclude=./proc/* --exclude=./sys/* --exclude=./dev/* --exclude=./run/* \
     --exclude=./tmp/* --exclude=./var/tmp/* --exclude=./mnt/* --exclude=./media/* \
     --exclude=./etc/ssh/ssh_host_* \
-    --exclude=./usr/share/applications/olddeb-install.desktop \
-    --exclude=./etc/polkit-1/rules.d/50-olddeb-live-installer.rules \
-    --exclude=./etc/sudoers.d/olddeb-live \
+    --exclude=./usr/share/applications/moth-install.desktop \
+    --exclude=./etc/polkit-1/rules.d/50-moth-live-installer.rules \
+    --exclude=./etc/sudoers.d/moth-live \
     -cf "$TMP" .
 
 # Compress from a regular file so zstd can use all cores.

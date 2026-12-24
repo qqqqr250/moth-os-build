@@ -1,0 +1,5 @@
+/etc/moth/firewall.nft
+/etc/sysctl.d/99-moth-lowram.conf
+/etc/systemd/journald.conf.d/moth.conf
+/etc/systemd/system/dhcpcd.service
+/etc/systemd/system/moth-resolv.service

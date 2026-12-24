@@ -7,7 +7,7 @@
 #
 # Usage: ./scripts/fetch-helium.sh DESTDIR [CACHEDIR]
 #   DESTDIR   includes.chroot-style tree (opt/helium, usr/share/...)
-#   CACHEDIR  download cache, default /var/tmp/olddeb-build/cache
+#   CACHEDIR  download cache, default /var/tmp/moth-build/cache
 set -euo pipefail
 
 VERSION="0.22.6.1"
@@ -16,7 +16,7 @@ URL="https://github.com/imputnet/helium-linux/releases/download/${VERSION}/${ARC
 SHA256="5a482e3c832389a4023b767d98d6711779aa5695fb3960148864a87205cc33b6"
 
 DEST="${1:?usage: $0 DESTDIR [CACHEDIR]}"
-CACHE="${2:-/var/tmp/olddeb-build/cache}"
+CACHE="${2:-/var/tmp/moth-build/cache}"
 
 mkdir -p "$CACHE" "$DEST"
 

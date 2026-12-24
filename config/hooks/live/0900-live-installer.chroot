@@ -2,6 +2,6 @@
 set -e
 
 # The installer launcher and its live-only PolicyKit rule belong to live media.
-# The helper is shared with olddeb-desktop's postinst so a live apt upgrade
+# The helper is shared with moth-desktop's postinst so a live apt upgrade
 # creates them too, while an installed system removes any leftovers.
-/usr/lib/olddeb/live-installer-setup enable
+/usr/lib/moth/live-installer-setup enable

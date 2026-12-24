@@ -1,5 +1,5 @@
 #!/bin/sh
-# OldDeb X session: the desktop chosen at install time (default: Openbox with
+# MOTH OS X session: the desktop chosen at install time (default: Openbox with
 # the deshell desktop shell).
 #
 # Started by `startx` on tty1 (the live session autologins there). A user's
@@ -13,27 +13,27 @@ fi
 # lxde, lxqt, mate, cinnamon, plasma, gnome, or yami (Wayland/sway, which is
 # not started by startx).
 DESKTOP=deshell
-if [ -r /etc/olddeb/desktop ]; then
+if [ -r /etc/moth/desktop ]; then
     # shellcheck disable=SC1091
-    . /etc/olddeb/desktop
+    . /etc/moth/desktop
 fi
 DESKTOP="${DESKTOP:-deshell}"
 case "$DESKTOP" in
     deshell|xfce|lxde|lxqt|mate|cinnamon|plasma|gnome) ;;
     yami)
-        echo "OldDeb: Yami ($DESKTOP) is a Wayland session (sway), not X11; log in on tty1 and run 'sway' instead of startx." >&2
+        echo "MOTH OS: Yami ($DESKTOP) is a Wayland session (sway), not X11; log in on tty1 and run 'sway' instead of startx." >&2
         exit 1
         ;;
     *)
-        echo "OldDeb: unknown desktop '$DESKTOP'; starting Openbox + deshell." >&2
+        echo "MOTH OS: unknown desktop '$DESKTOP'; starting Openbox + deshell." >&2
         DESKTOP=deshell
         ;;
 esac
 
 # GTK needs a session bus. On a normal logind session pam_systemd provides
 # one; if we were started from somewhere else, make our own.
-if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ] && [ -z "${OLDEB_DBUS_STARTED:-}" ]; then
-    export OLDEB_DBUS_STARTED=1
+if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ] && [ -z "${MOTH_DBUS_STARTED:-}" ]; then
+    export MOTH_DBUS_STARTED=1
     if command -v dbus-run-session >/dev/null 2>&1; then
         exec dbus-run-session -- "$0"
     fi
@@ -46,7 +46,7 @@ if [ -f "$HOME/.Xresources" ]; then
 fi
 
 # Xorg does not read /etc/default/keyboard by itself. Apply the configured
-# layout (olddeb-language, the installer, or manual editing) to this session.
+# layout (moth-language, the installer, or manual editing) to this session.
 if [ -r /etc/default/keyboard ]; then
     # shellcheck disable=SC1091
     . /etc/default/keyboard
@@ -68,12 +68,12 @@ if [ -r /etc/default/locale ]; then
 fi
 
 # A display resolution chosen in Settings is saved per user and reapplied here.
-if [ -r "$HOME/.config/olddeb/display.conf" ]; then
+if [ -r "$HOME/.config/moth/display.conf" ]; then
     OUTPUT=""
     MODE=""
     ROTATE="normal"
     # shellcheck disable=SC1091
-    . "$HOME/.config/olddeb/display.conf"
+    . "$HOME/.config/moth/display.conf"
     if [ -n "$OUTPUT" ] && [ -n "$MODE" ] &&
        command -v xrandr >/dev/null 2>&1; then
         xrandr --output "$OUTPUT" --mode "$MODE" --rotate "$ROTATE" \
@@ -133,8 +133,8 @@ fi
 exec_desktop() {
     cmd="$1"
     if ! command -v "$cmd" >/dev/null 2>&1; then
-        echo "OldDeb: the selected desktop ($DESKTOP) is not installed: $cmd not found." >&2
-        echo "Install it, or set DESKTOP=deshell in /etc/olddeb/desktop." >&2
+        echo "MOTH OS: the selected desktop ($DESKTOP) is not installed: $cmd not found." >&2
+        echo "Install it, or set DESKTOP=deshell in /etc/moth/desktop." >&2
         exit 1
     fi
     exec "$@"

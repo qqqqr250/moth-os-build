@@ -1,4 +1,0 @@
-#!/bin/sh
-# Launch the graphical OldDeb installer on the live desktop.
-export PYTHONPATH="/usr/lib/olddeb${PYTHONPATH:+:$PYTHONPATH}"
-exec python3 -m olddeb_installer "$@"

@@ -1,5 +1,5 @@
 #!/bin/bash
-# OldDeb clone installer: partitions a disk, copies the live system, installs GRUB.
+# MOTH OS clone installer: partitions a disk, copies the live system, installs GRUB.
 set -euo pipefail
 
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
@@ -9,7 +9,7 @@ if [ "$(id -u)" -ne 0 ]; then
     exec sudo -- "$0" "$@"
 fi
 
-TITLE="OldDeb installer"
+TITLE="MOTH OS installer"
 MNT=""
 MNT_SQ=""
 LUKS=0
@@ -105,7 +105,7 @@ for d in /run/live/rootfs/filesystem.squashfs /lib/live/mount/rootfs/filesystem.
 done
 if [ -z "$SQ" ]; then
     SQFILE="$(find /run/live /lib/live -maxdepth 4 -name filesystem.squashfs 2>/dev/null | head -n1 || true)"
-    [ -n "$SQFILE" ] || die "Live filesystem not found. Boot the OldDeb ISO and retry."
+    [ -n "$SQFILE" ] || die "Live filesystem not found. Boot the MOTH OS ISO and retry."
     MNT_SQ="$(mktemp -d)"
     mount -o loop,ro "$SQFILE" "$MNT_SQ" || die "Cannot mount $SQFILE"
     SQ="$MNT_SQ"
@@ -134,7 +134,7 @@ done < <(lsblk -dno NAME,SIZE,MODEL 2>/dev/null)
 [ "${#MENU[@]}" -gt 0 ] || die "No installable disk found."
 
 DISK="$(whiptail --title "$TITLE" --menu \
-    "Select the disk to install OldDeb on.\n\nALL DATA ON THE SELECTED DISK WILL BE ERASED." \
+    "Select the disk to install MOTH OS on.\n\nALL DATA ON THE SELECTED DISK WILL BE ERASED." \
     22 78 12 "${MENU[@]}" 3>&1 1>&2 2>&3)" || exit 0
 
 DEV="/dev/$DISK"
@@ -145,7 +145,7 @@ CONFIRM="$(whiptail --title "$TITLE" --inputbox \
 [ "$CONFIRM" = "ERASE" ] || die "Confirmation failed; nothing was changed."
 
 while :; do
-    HOSTNAME="$(whiptail --title "$TITLE" --inputbox "Hostname:" 10 60 "olddeb" 3>&1 1>&2 2>&3)" || exit 0
+    HOSTNAME="$(whiptail --title "$TITLE" --inputbox "Hostname:" 10 60 "moth" 3>&1 1>&2 2>&3)" || exit 0
     if echo "$HOSTNAME" | grep -qE '^[A-Za-z0-9][A-Za-z0-9-]*$'; then
         break
     fi
@@ -193,7 +193,7 @@ DESKTOP="$(whiptail --title "$TITLE" --menu \
 
 # --- language and keyboard ---
 LOCALE_CHOICE="$(whiptail --title "$TITLE" --menu \
-    "System language for the installed system.\n\nYou can change it later with: sudo olddeb-language" \
+    "System language for the installed system.\n\nYou can change it later with: sudo moth-language" \
     24 78 16 \
     "en_US.UTF-8" "English (United States)" \
     "en_GB.UTF-8" "English (United Kingdom)" \
@@ -388,7 +388,7 @@ prepare_target_apt() {
     # The squashfs resolv.conf is the build-time placeholder. Use the live
     # session's resolver for apt in the target (the LUKS path does the same).
     if [ -s /etc/resolv.conf ]; then
-        local tmp_resolv="$MNT/etc/resolv.conf.olddeb-tmp"
+        local tmp_resolv="$MNT/etc/resolv.conf.moth-tmp"
         if cp -L /etc/resolv.conf "$tmp_resolv" 2>/dev/null &&
            [ -s "$tmp_resolv" ]; then
             mv -f "$tmp_resolv" "$MNT/etc/resolv.conf"
@@ -397,7 +397,7 @@ prepare_target_apt() {
         fi
     fi
     # Debian sources must exist for apt in the target even if the image was
-    # built without them (olddeb-repo adds its own file under sources.list.d).
+    # built without them (moth-repo adds its own file under sources.list.d).
     local have_sources=""
     for f in "$MNT"/etc/apt/sources.list.d/*.list \
              "$MNT"/etc/apt/sources.list.d/*.sources; do
@@ -426,10 +426,10 @@ run_as_target_user() {
 }
 
 install_yami_shell() {
-    # Yami is a Wayland shell for niri/Hyprland/sway. OldDeb uses sway (in
+    # Yami is a Wayland shell for niri/Hyprland/sway. MOTH OS uses sway (in
     # bookworm) and Yami's official installer, which downloads the signed
     # prebuilt x86_64 release. It runs as the target user with --no-sudo:
-    # packages and services were handled above, and OldDeb keeps dhcpcd
+    # packages and services were handled above, and MOTH OS keeps dhcpcd
     # instead of NetworkManager.
     local uid gid home src data sway_dir sway_cfg ylang log tail_out
     uid="$(chroot "$MNT" id -u user)" || die "Cannot find the target user."
@@ -520,7 +520,7 @@ install_yami_shell() {
     install -d -o "$uid" -g "$gid" -m 0755 "$sway_dir"
     if [ ! -f "$sway_cfg" ]; then
         cat > "$sway_cfg" <<'EOF'
-# OldDeb: sway session for the Yami shell.
+# MOTH OS: sway session for the Yami shell.
 #
 # Yami draws the bar, dock, launcher, notifications, lock screen and settings.
 # Under sway its keys and window rules stay in this file; edit these bindings
@@ -604,14 +604,14 @@ mode "resize" {
 EOF
     else
         grep -q 'yami-shell autostart' "$sway_cfg" ||
-            printf '\n# OldDeb: Yami shell\nexec $HOME/.local/bin/yami-shell autostart\n' >> "$sway_cfg"
+            printf '\n# MOTH OS: Yami shell\nexec $HOME/.local/bin/yami-shell autostart\n' >> "$sway_cfg"
     fi
     # Yami's own configs pair the shell with a cliphist feed (its niri config
     # writes the same line); add it to ours too, when cliphist made it in.
     if [ -x "$MNT$home/.local/bin/cliphist" ] &&
         ! grep -q 'cliphist store' "$sway_cfg"; then
         printf '%s\n' \
-            '# OldDeb: feed the Yami clipboard history (cliphist has no bookworm package).' \
+            '# MOTH OS: feed the Yami clipboard history (cliphist has no bookworm package).' \
             'exec wl-paste --type text --watch cliphist store' >> "$sway_cfg"
     fi
     chown "$uid:$gid" "$sway_cfg"
@@ -631,9 +631,9 @@ EOF
 
 install_desktop_environment() {
     DESKTOP_NAME="$(desktop_env_label "$DESKTOP")"
-    install -d "$MNT/etc/olddeb"
-    printf 'DESKTOP=%s\n' "$DESKTOP" > "$MNT/etc/olddeb/desktop"
-    chmod 0644 "$MNT/etc/olddeb/desktop"
+    install -d "$MNT/etc/moth"
+    printf 'DESKTOP=%s\n' "$DESKTOP" > "$MNT/etc/moth/desktop"
+    chmod 0644 "$MNT/etc/moth/desktop"
 
     [ "$DESKTOP" = deshell ] && return 0
 
@@ -655,7 +655,7 @@ install_desktop_environment() {
         die "Cannot install $DESKTOP_NAME. Check the network and free disk space, or choose Openbox + deshell."
     fi
     # Cinnamon and Yami pull NetworkManager in (Yami's package set names it);
-    # OldDeb uses dhcpcd, so mask NetworkManager offline in the target (which
+    # MOTH OS uses dhcpcd, so mask NetworkManager offline in the target (which
     # also prevents D-Bus activation) instead of letting it fight dhcpcd for
     # the interfaces. Also make sure no desktop dependency left a display
     # manager enabled to compete with the tty1 autologin session.
@@ -800,7 +800,7 @@ if [ "$LUKS" = 1 ]; then
     [ -b "$ROOT_PART" ] || die "Partition $ROOT_PART did not appear."
 
     status "Formatting $BOOT_PART and the encrypted root ..." 22
-    mkfs.ext4 -F -L olddeb-boot "$BOOT_PART" >/dev/null ||
+    mkfs.ext4 -F -L moth-boot "$BOOT_PART" >/dev/null ||
         die "mkfs.ext4 failed on $BOOT_PART"
     printf '%s' "$LUKS_PASS" |
         cryptsetup luksFormat --type luks2 --pbkdf pbkdf2 --batch-mode \
@@ -809,7 +809,7 @@ if [ "$LUKS" = 1 ]; then
     printf '%s' "$LUKS_PASS" |
         cryptsetup luksOpen --key-file - "$ROOT_PART" cryptroot ||
         die "cryptsetup luksOpen failed."
-    mkfs.ext4 -F -L olddeb-root /dev/mapper/cryptroot >/dev/null ||
+    mkfs.ext4 -F -L moth-root /dev/mapper/cryptroot >/dev/null ||
         die "mkfs.ext4 failed on the encrypted root"
 
     MNT="$(mktemp -d)"
@@ -828,7 +828,7 @@ else
     [ -b "$PART" ] || die "Partition $PART did not appear."
 
     status "Creating ext4 filesystem on $PART ..." 22
-    mkfs.ext4 -F -L olddeb "$PART" >/dev/null || die "mkfs.ext4 failed"
+    mkfs.ext4 -F -L moth "$PART" >/dev/null || die "mkfs.ext4 failed"
 
     MNT="$(mktemp -d)"
     mount "$PART" "$MNT" || die "Cannot mount $PART"
@@ -916,7 +916,7 @@ BACKSPACE="guess"
 EOF
 
 # Installed systems use password-based sudo, not the live passwordless rule.
-rm -f "$MNT/etc/sudoers.d/olddeb-live"
+rm -f "$MNT/etc/sudoers.d/moth-live"
 
 printf 'user:%s\n' "$PASS1" | chroot "$MNT" chpasswd || die "Cannot set the user password."
 
@@ -933,16 +933,16 @@ esac
 # The live medium is CLI-first. An installed system with automatic login also
 # starts the desktop; without it, the user runs startx (or sway for Yami)
 # after logging in.
-install -d "$MNT/etc/olddeb"
+install -d "$MNT/etc/moth"
 if [ "$AUTOLOGIN" = 1 ]; then
-    : > "$MNT/etc/olddeb/installed"
+    : > "$MNT/etc/moth/installed"
     DESKTOP_LINE="starts automatically on tty1 (Ctrl+Alt+F2 for a console)"
 elif [ "$DESKTOP_NAME" = "Openbox + deshell" ]; then
-    rm -f "$MNT/etc/olddeb/installed"
+    rm -f "$MNT/etc/moth/installed"
     rm -f "$MNT/etc/systemd/system/getty@tty1.service.d/autologin.conf"
     DESKTOP_LINE="startx   (Openbox + deshell, needs 512 MB RAM)"
 else
-    rm -f "$MNT/etc/olddeb/installed"
+    rm -f "$MNT/etc/moth/installed"
     rm -f "$MNT/etc/systemd/system/getty@tty1.service.d/autologin.conf"
     if [ "$DESKTOP" = yami ]; then
         DESKTOP_LINE="sway     ($DESKTOP_NAME, Wayland)"
@@ -953,13 +953,13 @@ fi
 
 # The installer launcher entry and its live-only PolicyKit rule are for the
 # live medium only.
-rm -f "$MNT/usr/share/applications/olddeb-install.desktop"
-rm -f "$MNT/etc/polkit-1/rules.d/50-olddeb-live-installer.rules"
+rm -f "$MNT/usr/share/applications/moth-install.desktop"
+rm -f "$MNT/etc/polkit-1/rules.d/50-moth-live-installer.rules"
 
 if [ "$ENABLE_SSH" = 1 ]; then
-    SSH_LINE="enabled on boot (sudo olddeb ssh off to close)"
+    SSH_LINE="enabled on boot (sudo mothctl ssh off to close)"
 else
-    SSH_LINE="disabled (sudo olddeb ssh on)"
+    SSH_LINE="disabled (sudo mothctl ssh on)"
 fi
 if [ "$LUKS" = 1 ]; then
     ENCRYPT_LINE="LUKS (passphrase at boot)"
@@ -969,8 +969,8 @@ fi
 
 cat > "$MNT/etc/motd" <<EOF
 
-  OLDEB // 12 (bookworm)
-  ======================
+  MOTH OS // 13 (bookworm)
+  ========================
 
   Desktop:           $DESKTOP_NAME
   Session:           $DESKTOP_LINE
@@ -978,14 +978,15 @@ cat > "$MNT/etc/motd" <<EOF
   Network:           ip -br a ; cat /etc/resolv.conf
   SSH:               $SSH_LINE
   Encryption:        $ENCRYPT_LINE
-  Firewall:          default-deny inbound (olddeb firewall list)
-  Low-RAM status:    olddeb mem     (or: sudo zramctl ; free -h)
+  Firewall:          default-deny inbound (mothctl firewall list)
+  Low-RAM status:    mothctl mem    (or: sudo zramctl ; free -h)
   Updates:           sudo apt update && sudo apt upgrade
-  Control center:    olddeb         (sudo olddeb: firewall, ssh, persist)
-  Presets:           olddeb preset list
+  Control center:    mothctl        (sudo mothctl: firewall, ssh, cocoon, lamp)
+  Presets:           mothctl preset list
+  Dim mode:          mothctl dim toggle   (or the panel dim button)
 
   User: user   (sudo asks for the password)
-  Docs: /usr/share/doc/olddeb/README.md
+  Docs: /usr/share/doc/moth/README.md
 
 EOF
 
@@ -1004,7 +1005,7 @@ chroot "$MNT" ssh-keygen -A >/dev/null 2>&1 || true
 cat > "$MNT/etc/default/grub" <<'EOF'
 GRUB_DEFAULT=0
 GRUB_TIMEOUT=3
-GRUB_DISTRIBUTOR="OldDeb"
+GRUB_DISTRIBUTOR="MOTH OS"
 GRUB_CMDLINE_LINUX_DEFAULT="quiet console=tty0 console=ttyS0,115200"
 GRUB_CMDLINE_LINUX=""
 GRUB_DISABLE_OS_PROBER=true

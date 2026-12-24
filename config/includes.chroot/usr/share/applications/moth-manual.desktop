@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=MOTH OS Manual
+GenericName=Offline guide
+Comment=Read the MOTH OS guide without a network connection
+Exec=xterm -fa Monospace -fs 11 -T "MOTH OS Manual" -e less /usr/share/doc/moth/README.md
+Icon=help-browser
+Terminal=false
+Categories=Documentation;System;
+Keywords=manual;docs;help;readme;offline;guide;moth;

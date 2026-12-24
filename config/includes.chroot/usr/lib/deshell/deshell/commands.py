@@ -1,16 +1,23 @@
-"""Launcher command palette (``>wifi``, ``>ssh``, ``>ram`` ...).
+"""Launcher command palette (``>wifi``, ``>ssh 30m``, ``>ram``, ``>dim`` ...).
 
 Pure data and helpers; the launcher turns each Command into a row and the
 shell executes the action. Keeping the table here makes the palette testable
-and easy to extend.
+and easy to extend. Some actions take arguments after the command word, e.g.
+``>ssh 30m`` (temporary allow), ``>ssh off``, ``>dim on|off|toggle`` and
+``>cocoon init``.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 
+MOTHCTL = "/usr/bin/mothctl"
+MOTH_SETTINGS = "/usr/bin/moth-settings"
 XTERM = "/usr/bin/xterm"
 XTERM_FONT = ("-fa", "Monospace", "-fs", "11")
+
+DURATION_UNITS = {"s": 1, "m": 60, "h": 3600, "d": 86400}
+DIM_ACTIONS = ("on", "off", "toggle", "status")
 
 
 @dataclass(frozen=True)
@@ -33,9 +40,9 @@ COMMANDS: tuple[Command, ...] = (
     Command(
         "ssh",
         "Allow SSH",
-        "Open port 22 in the firewall and start sshd (asks for authorisation)",
+        "Open port 22 and start sshd; add a duration (30m) or 'off' to close",
         "ssh",
-        "sshd remote login shell server",
+        "sshd remote login shell server temporary timer",
     ),
     Command(
         "ram",
@@ -46,10 +53,10 @@ COMMANDS: tuple[Command, ...] = (
     ),
     Command(
         "status",
-        "OldDeb control center",
+        "MOTH control center",
         "Full-screen dashboard: CPU architecture, zram, firewall, persistence",
         "status",
-        "olddeb dashboard tui monitor firewall persist",
+        "mothctl dashboard tui monitor firewall persist",
     ),
     Command(
         "firewall",
@@ -66,6 +73,27 @@ COMMANDS: tuple[Command, ...] = (
         "persistence usb save live storage",
     ),
     Command(
+        "cocoon",
+        "Grow live persistence",
+        "Wrap a USB stick or partition as the persistence medium (cocoon init)",
+        "cocoon",
+        "persistence persist cocoon usb save live storage grow init",
+    ),
+    Command(
+        "lamp",
+        "Home LAN node",
+        "Apply the 'lan' preset: SSH, Samba sharing, CUPS printing, mDNS, rsync",
+        "lamp",
+        "lan preset home network samba cups printer mdns rsync",
+    ),
+    Command(
+        "dim",
+        "Dim / Low-Power mode",
+        "Low-glare palette and slower background updates (dim on|off|toggle)",
+        "dim",
+        "low power low-power battery night brightness glare dark toggle screen",
+    ),
+    Command(
         "presets",
         "Hardware revival presets",
         "List package sets for rescue, writing/retro-dev and home LAN work",
@@ -74,7 +102,18 @@ COMMANDS: tuple[Command, ...] = (
     ),
 )
 
-HINT = ">wifi  >ssh  >ram  >status  >firewall  >persist  >presets"
+HINT = (
+    ">wifi  >ssh 30m|off  >ram  >status  >firewall  >persist  >cocoon  "
+    ">lamp  >dim  >presets"
+)
+
+
+def split_query(query: str) -> tuple[str, tuple[str, ...]]:
+    """Split a palette query into its command word and trailing arguments."""
+    parts = query.strip().split()
+    if not parts:
+        return "", ()
+    return parts[0], tuple(parts[1:])
 
 
 def _score(cmd: Command, needle: str) -> int | None:
@@ -94,7 +133,9 @@ def _score(cmd: Command, needle: str) -> int | None:
 
 
 def match(query: str) -> list[Command]:
-    needle = query.strip().casefold()
+    """Rank commands by the first word of ``query``; arguments are ignored."""
+    head, _args = split_query(query)
+    needle = head.casefold()
     if not needle:
         return list(COMMANDS)
     scored: list[tuple[int, str, Command]] = []
@@ -106,59 +147,117 @@ def match(query: str) -> list[Command]:
     return [item[2] for item in scored]
 
 
-def argv_for(action: str) -> list[str] | None:
-    """Command line for a palette action, or None when the shell handles it."""
+def _valid_duration(text: str) -> bool:
+    """Mirror mothctl's duration parser: 30m, 2h, 1h30m, 90s or bare seconds."""
+    if not text:
+        return False
+    if text.isdigit():
+        return int(text) > 0
+    total = 0
+    digits = ""
+    for ch in text:
+        if ch.isdigit():
+            digits += ch
+        elif ch.lower() in DURATION_UNITS:
+            if not digits:
+                return False
+            total += int(digits) * DURATION_UNITS[ch.lower()]
+            digits = ""
+        else:
+            return False
+    if digits:
+        total += int(digits)
+    return total > 0
+
+
+def _xterm(title: str, *argv: str, hold: bool = False) -> list[str]:
+    cmd = [XTERM]
+    if hold:
+        cmd.append("-hold")
+    cmd.extend([*XTERM_FONT, "-T", title, "-e", *argv])
+    return cmd
+
+
+def _ssh_argv(args: tuple[str, ...]) -> list[str] | None:
+    if not args or args == ("on",):
+        return ["pkexec", MOTHCTL, "ssh", "on"]
+    if args == ("off",):
+        return ["pkexec", MOTHCTL, "ssh", "off"]
+    if args == ("status",):
+        return _xterm("MOTH SSH", MOTHCTL, "ssh", "status", hold=True)
+    duration: str | None = None
+    if len(args) == 1:
+        duration = args[0]
+    elif len(args) == 2 and args[0] == "on":
+        duration = args[1]
+    elif len(args) == 2 and args[0] in ("--temp", "-t"):
+        duration = args[1]
+    if duration is not None and _valid_duration(duration):
+        return ["pkexec", MOTHCTL, "ssh", "on", "--temp", duration]
+    return None
+
+
+def _cocoon_argv(args: tuple[str, ...]) -> list[str] | None:
+    if args == ():
+        tail: list[str] = []
+    elif args[0] == "init":
+        tail = ["init", *args[1:]]
+    elif all(a.startswith("-") for a in args):
+        tail = list(args)
+    else:
+        return None
+    if any(not a.startswith("-") and a != "init" for a in tail):
+        return None
+    return _xterm("MOTH cocoon", "pkexec", MOTHCTL, "cocoon", *tail)
+
+
+def _lamp_argv(args: tuple[str, ...]) -> list[str] | None:
+    dry = bool(args) and all(a in ("--dry-run", "-n") for a in args)
+    if args and not dry:
+        return None
+    if dry:
+        return _xterm("MOTH lamp (LAN preset)", MOTHCTL, "lamp", "--dry-run", hold=True)
+    return _xterm(
+        "MOTH lamp (LAN preset)", "pkexec", MOTHCTL, "lamp", hold=True
+    )
+
+
+def argv_for(action: str, args: tuple[str, ...] | list[str] = ()) -> list[str] | None:
+    """Command line for a palette action plus its arguments, or None when the
+    arguments are not valid for that action."""
+    argv = tuple(str(a) for a in args)
     if action == "wifi":
-        return ["/usr/bin/olddeb-settings", "wifi"]
+        return [MOTH_SETTINGS, "wifi"] if not argv else None
     if action == "ssh":
-        return ["pkexec", "/usr/bin/olddeb", "ssh", "on"]
+        return _ssh_argv(argv)
     if action == "ram":
-        return [
-            XTERM,
-            "-hold",
-            *XTERM_FONT,
-            "-T",
-            "OldDeb memory",
-            "-e",
-            "/usr/bin/olddeb",
-            "mem",
-            "show",
-        ]
+        if argv:
+            return None
+        return _xterm("MOTH memory", MOTHCTL, "mem", "show", hold=True)
     if action == "status":
-        return [XTERM, *XTERM_FONT, "-T", "OldDeb control center", "-e", "/usr/bin/olddeb"]
+        if argv:
+            return None
+        return _xterm("MOTH control center", MOTHCTL)
     if action == "firewall":
-        return [
-            XTERM,
-            "-hold",
-            *XTERM_FONT,
-            "-T",
-            "OldDeb firewall",
-            "-e",
-            "/usr/bin/olddeb",
-            "firewall",
-            "list",
-        ]
+        if argv and argv[0] not in ("list", "status", "show"):
+            return None
+        return _xterm("MOTH firewall", MOTHCTL, "firewall", "list", hold=True)
     if action == "persist":
-        return [
-            XTERM,
-            *XTERM_FONT,
-            "-T",
-            "OldDeb persistence",
-            "-e",
-            "pkexec",
-            "/usr/bin/olddeb",
-            "persist-setup",
-        ]
+        if argv:
+            return None
+        return _xterm("MOTH persistence", "pkexec", MOTHCTL, "persist-setup")
+    if action == "cocoon":
+        return _cocoon_argv(argv)
+    if action == "lamp":
+        return _lamp_argv(argv)
+    if action == "dim":
+        if not argv:
+            return [MOTHCTL, "dim", "toggle"]
+        if len(argv) == 1 and argv[0] in DIM_ACTIONS:
+            return [MOTHCTL, "dim", argv[0]]
+        return None
     if action == "presets":
-        return [
-            XTERM,
-            "-hold",
-            *XTERM_FONT,
-            "-T",
-            "OldDeb presets",
-            "-e",
-            "/usr/bin/olddeb",
-            "preset",
-            "list",
-        ]
+        if argv and argv[0] not in ("list", "ls"):
+            return None
+        return _xterm("MOTH presets", MOTHCTL, "preset", "list", hold=True)
     return None

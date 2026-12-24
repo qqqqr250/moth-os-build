@@ -1,5 +1,5 @@
 #!/bin/bash
-# Boot an OldDeb ISO in QEMU. Usage: ./scripts/test-qemu.sh [i386|amd64] [RAM_MB] [--persistence]
+# Boot a MOTH OS ISO in QEMU. Usage: ./scripts/test-qemu.sh [i386|amd64] [RAM_MB] [--persistence]
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -16,8 +16,8 @@ case "$ARCH" in
         ;;
 esac
 
-ISO="$ROOT/out/olddeb-12-$ARCH-desktop.iso"
-[ -f "$ISO" ] || ISO="$ROOT/out/olddeb-12-$ARCH-cli.iso"
+ISO="$ROOT/out/moth-13-$ARCH-desktop.iso"
+[ -f "$ISO" ] || ISO="$ROOT/out/moth-13-$ARCH-cli.iso"
 [ -f "$ISO" ] || {
     echo "ERROR: no ISO for $ARCH in $ROOT/out. Build it first: ./scripts/build.sh $ARCH" >&2
     exit 1

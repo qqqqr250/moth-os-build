@@ -1,0 +1,4 @@
+#!/bin/sh
+# MOTH OS: grow live persistence. `cocoon` is the friendly name for
+# `mothctl cocoon` (the same step as `mothctl persist-setup`).
+exec /usr/bin/mothctl cocoon "$@"

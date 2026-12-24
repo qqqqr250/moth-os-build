@@ -4,7 +4,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ARCH="${1:-i386}"
-WORK="${WORK:-/var/tmp/olddeb-build}"
+WORK="${WORK:-/var/tmp/moth-build}"
 
 if [ "$(id -u)" -ne 0 ]; then
     exec sudo -E -- "$0" "$@"
@@ -50,7 +50,7 @@ trap cleanup EXIT
 USED_MB="$(du -sm "$CHROOT" | cut -f1)"
 SIZE="${SIZE:-$((USED_MB + 1024))M}"
 
-IMG="$ROOT/out/olddeb-12-$ARCH.img"
+IMG="$ROOT/out/moth-13-$ARCH.img"
 rm -f "$IMG" "$IMG.zst" "$IMG.zst.sha256"
 
 echo "==> Creating $SIZE image ($USED_MB MB used in chroot)"
@@ -61,7 +61,7 @@ parted -s "$IMG" set 1 boot on
 
 LOOP="$(losetup --find --show -P "$IMG")"
 PART="${LOOP}p1"
-mkfs.ext4 -F -L olddeb "$PART" >/dev/null
+mkfs.ext4 -F -L moth "$PART" >/dev/null
 
 MNT="$(mktemp -d)"
 mount "$PART" "$MNT"
@@ -77,10 +77,10 @@ cat > "$MNT/etc/fstab" <<EOF
 UUID=$ROOT_UUID  /  ext4  errors=remount-ro  0  1
 EOF
 
-echo olddeb > "$MNT/etc/hostname"
+echo moth > "$MNT/etc/hostname"
 cat > "$MNT/etc/hosts" <<'EOF'
 127.0.0.1 localhost
-127.0.1.1 olddeb
+127.0.1.1 moth
 ::1 localhost ip6-localhost ip6-loopback
 EOF
 
@@ -88,11 +88,11 @@ rm -f "$MNT/etc/machine-id"
 touch "$MNT/etc/machine-id"
 
 # The disk image is an installed system: require the password for sudo, but
-# autologin on tty1 and let /etc/profile.d/olddeb-desktop-autostart.sh start the
+# autologin on tty1 and let /etc/profile.d/moth-desktop-autostart.sh start the
 # desktop. Ctrl+Alt+F2 still gives a console. Credentials are user / live.
-rm -f "$MNT/etc/sudoers.d/olddeb-live"
-install -d "$MNT/etc/olddeb"
-: > "$MNT/etc/olddeb/installed"
+rm -f "$MNT/etc/sudoers.d/moth-live"
+install -d "$MNT/etc/moth"
+: > "$MNT/etc/moth/installed"
 install -d "$MNT/etc/systemd/system/getty@tty1.service.d"
 cat > "$MNT/etc/systemd/system/getty@tty1.service.d/autologin.conf" <<'EOF'
 [Service]
@@ -102,8 +102,8 @@ EOF
 
 # The installer launcher entry and its live-only PolicyKit rule are for live
 # media only.
-rm -f "$MNT/usr/share/applications/olddeb-install.desktop"
-rm -f "$MNT/etc/polkit-1/rules.d/50-olddeb-live-installer.rules"
+rm -f "$MNT/usr/share/applications/moth-install.desktop"
+rm -f "$MNT/etc/polkit-1/rules.d/50-moth-live-installer.rules"
 
 # The chroot is branded for the live session; the disk image boots installed.
 case "$ARCH" in
@@ -114,22 +114,23 @@ esac
 
 cat > "$MNT/etc/motd" <<EOF
 
-  OLDEB // 12 (bookworm)
-  ======================
+  MOTH OS // 13 (bookworm)
+  ========================
 
   Desktop:           Openbox + deshell
   Session:           starts automatically on tty1 (Ctrl+Alt+F2 for a console)
   Browser:           $BROWSER_NAME
   Network:           ip -br a ; cat /etc/resolv.conf
-  SSH:               disabled (sudo olddeb ssh on)
-  Firewall:          default-deny inbound (olddeb firewall list)
-  Low-RAM status:    olddeb mem     (or: sudo zramctl ; free -h)
+  SSH:               disabled (sudo mothctl ssh on)
+  Firewall:          default-deny inbound (mothctl firewall list)
+  Low-RAM status:    mothctl mem    (or: sudo zramctl ; free -h)
+  Dim / Low-Power:   mothctl dim toggle   (or the panel dim button)
   Updates:           sudo apt update && sudo apt upgrade
-  Control center:    olddeb         (sudo olddeb: firewall, ssh, persist)
-  Presets:           olddeb preset list
+  Control center:    mothctl        (sudo mothctl: firewall, ssh, cocoon, lamp)
+  Presets:           mothctl preset list
 
   User: user / live   (sudo asks for the password)
-  Docs: /usr/share/doc/olddeb/README.md
+  Docs: /usr/share/doc/moth/README.md
 
 EOF
 
@@ -145,7 +146,7 @@ chroot "$MNT" ssh-keygen -A >/dev/null 2>&1 || true
 cat > "$MNT/etc/default/grub" <<'EOF'
 GRUB_DEFAULT=0
 GRUB_TIMEOUT=3
-GRUB_DISTRIBUTOR="OldDeb"
+GRUB_DISTRIBUTOR="MOTH OS"
 GRUB_CMDLINE_LINUX_DEFAULT="quiet console=tty0 console=ttyS0,115200"
 GRUB_CMDLINE_LINUX=""
 GRUB_DISABLE_OS_PROBER=true

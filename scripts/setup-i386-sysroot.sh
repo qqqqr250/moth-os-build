@@ -10,7 +10,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SYSROOT="${1:-$ROOT/.cache/i386-sysroot}"
-STAMP="$SYSROOT/.olddeb-ready"
+STAMP="$SYSROOT/.moth-ready"
 
 if [ -f "$STAMP" ]; then
     echo "i386 sysroot already prepared: $SYSROOT"

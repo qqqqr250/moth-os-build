@@ -1,0 +1,20 @@
+Package: moth-desktop
+Version: @VERSION@
+Architecture: all
+Maintainer: MOTH OS <olddeb@users.noreply.github.com>
+Installed-Size: @SIZE@
+Depends: @DEPENDS@
+Recommends: moth-base, moth-browser
+Breaks: olddeb-desktop (<< 13.0.0)
+Replaces: olddeb-desktop (<< 13.0.0)
+Section: misc
+Priority: optional
+Homepage: https://github.com/qqqqr250/olddeb
+Description: MOTH OS desktop session (Openbox + deshell)
+ The opt-in X session started by startx: Xorg, Openbox and the deshell panel,
+ launcher, notifications and tray. Ships the system-wide deshell, the MOTH OS
+ Settings control center, the MOTH OS Store for installing and removing
+ applications, and application entries, PCManFM with its GVFS helpers, Noto
+ fonts for all common scripts (including CJK and emoji), and IBus input
+ methods. Includes the Dim / Low-Power panel toggle and the launcher command
+ palette (Super+Space).

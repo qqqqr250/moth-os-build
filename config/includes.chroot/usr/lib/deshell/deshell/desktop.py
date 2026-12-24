@@ -30,9 +30,9 @@ class Desktop(Gtk.Window):
         super().__init__(type=Gtk.WindowType.TOPLEVEL)
         self.cfg = cfg
         self._accent = tuple(c / 255.0 for c in parse_colour(theme.accent))
-        self._top = tuple(c / 255.0 for c in parse_colour(cfg.top_color, (35, 42, 58)))
+        self._top = tuple(c / 255.0 for c in parse_colour(cfg.top_color, (21, 24, 33)))
         self._bottom = tuple(
-            c / 255.0 for c in parse_colour(cfg.bottom_color, (15, 18, 24))
+            c / 255.0 for c in parse_colour(cfg.bottom_color, (7, 8, 12))
         )
         self._pixbuf = self._load_wallpaper(cfg.wallpaper)
 
