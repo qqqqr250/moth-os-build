@@ -8,7 +8,7 @@ Breaks: olddeb-browser (<< 13.0.0)
 Replaces: olddeb-browser (<< 13.0.0)
 Section: web
 Priority: optional
-Homepage: https://github.com/qqqqr250/olddeb
+Homepage: https://github.com/qqqqr250/moth-os
 Description: Default web browser for MOTH OS
  On amd64 this installs Helium, the Chromium-based browser, under /opt/helium
  and registers it as the default for http, https and HTML. On i386 it installs

@@ -5,7 +5,7 @@ Maintainer: MOTH OS <olddeb@users.noreply.github.com>
 Installed-Size: @SIZE@
 Section: misc
 Priority: optional
-Homepage: https://github.com/qqqqr250/olddeb
+Homepage: https://github.com/qqqqr250/moth-os
 Description: GnuPG archive key for the MOTH OS apt repository
  Installs the public keyring used by apt to verify the signed MOTH OS
  repository at /usr/share/keyrings/moth-archive-keyring.gpg. The key

@@ -6,7 +6,7 @@ Installed-Size: @SIZE@
 Depends: moth-browser (>= 13.0.0)
 Section: web
 Priority: optional
-Homepage: https://github.com/qqqqr250/olddeb
+Homepage: https://github.com/qqqqr250/moth-os
 Description: OldDeb default browser (transitional package)
  OldDeb has become MOTH OS. This transitional package depends on
  moth-browser (Helium on amd64, Firefox ESR on i386); it contains no files

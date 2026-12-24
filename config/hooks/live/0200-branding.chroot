@@ -11,7 +11,7 @@ VERSION_CODENAME=bookworm
 ID=moth
 ID_LIKE=debian
 ANSI_COLOR="0;34"
-HOME_URL="https://qqqqr250.github.io/olddeb/"
+HOME_URL="https://qqqqr250.github.io/moth-os/"
 EOF
 ln -sf ../usr/lib/os-release /etc/os-release
 

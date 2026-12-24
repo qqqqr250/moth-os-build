@@ -1296,7 +1296,7 @@ class StoreWindow(Gtk.ApplicationWindow):
             "Install and remove applications on MOTH OS, a Debian 12 system "
             "for old PCs."
         )
-        dialog.set_website("https://qqqqr250.github.io/olddeb/")
+        dialog.set_website("https://qqqqr250.github.io/moth-os/")
         dialog.set_website_label("MOTH OS project page")
         dialog.set_logo_icon_name("moth-store")
         dialog.set_license_type(Gtk.License.MIT_X11)

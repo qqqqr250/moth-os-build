@@ -6,7 +6,7 @@ Installed-Size: @SIZE@
 Depends: moth-base (>= 13.0.0)
 Section: misc
 Priority: optional
-Homepage: https://github.com/qqqqr250/olddeb
+Homepage: https://github.com/qqqqr250/moth-os
 Description: OldDeb base helpers (transitional package)
  OldDeb has become MOTH OS. This transitional package depends on moth-base;
  it contains no files and can be removed after the upgrade.

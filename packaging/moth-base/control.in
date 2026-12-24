@@ -8,7 +8,7 @@ Breaks: olddeb-base (<< 13.0.0), olddeb-fetch (<< 13.0.0)
 Replaces: olddeb-base (<< 13.0.0), olddeb-fetch (<< 13.0.0)
 Section: misc
 Priority: optional
-Homepage: https://github.com/qqqqr250/olddeb
+Homepage: https://github.com/qqqqr250/moth-os
 Description: MOTH OS base system helpers
  Installer, Wi-Fi helper, low-RAM tuning (zram, earlyoom, journald), a
  default-deny inbound firewall, branding, all Debian locales, the

@@ -6,7 +6,7 @@ Installed-Size: @SIZE@
 Depends: moth-base (>= 13.0.0)
 Section: utils
 Priority: optional
-Homepage: https://github.com/qqqqr250/olddeb
+Homepage: https://github.com/qqqqr250/moth-os
 Description: fetch terminal tool (transitional package)
  fetch ships in moth-base, which every MOTH OS system has. This
  transitional package keeps the documented `apt install olddeb-fetch`

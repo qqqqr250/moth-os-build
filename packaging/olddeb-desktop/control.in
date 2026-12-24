@@ -6,7 +6,7 @@ Installed-Size: @SIZE@
 Depends: moth-desktop (>= 13.0.0)
 Section: misc
 Priority: optional
-Homepage: https://github.com/qqqqr250/olddeb
+Homepage: https://github.com/qqqqr250/moth-os
 Description: OldDeb desktop session (transitional package)
  OldDeb has become MOTH OS. This transitional package depends on
  moth-desktop (same deshell session, settings and store); it contains no

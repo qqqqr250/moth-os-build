@@ -3,12 +3,14 @@
 This package adds
 
 ```
-deb [signed-by=/usr/share/keyrings/moth-archive-keyring.gpg] https://qqqqr250.github.io/olddeb/repo ./
+deb [signed-by=/usr/share/keyrings/moth-archive-keyring.gpg] https://qqqqr250.github.io/moth-os/repo ./
 ```
 
 to `/etc/apt/sources.list.d/moth.list`, and depends on `moth-keyring`, which
 installs the repository signing key at
-`/usr/share/keyrings/moth-archive-keyring.gpg`.
+`/usr/share/keyrings/moth-archive-keyring.gpg`. The previous
+`https://qqqqr250.github.io/olddeb/repo` URL stays available as a mirror for
+OldDeb 12 `olddeb.list` sources until they migrate.
 
 After installing it:
 

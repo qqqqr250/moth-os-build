@@ -748,9 +748,9 @@ class AboutPage(Page):
         self.pack(section("MOTH OS on the web"))
         links = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         for uri, label in (
-            ("https://qqqqr250.github.io/olddeb/", "Project page"),
-            ("https://github.com/qqqqr250/olddeb", "Source and releases"),
-            ("https://github.com/qqqqr250/olddeb-verification", "Verification logs"),
+            ("https://qqqqr250.github.io/moth-os/", "Project page"),
+            ("https://github.com/qqqqr250/moth-os", "Source and releases"),
+            ("https://github.com/qqqqr250/moth-verification", "Verification logs"),
         ):
             link = Gtk.LinkButton(uri=uri, label=label)
             link.set_halign(Gtk.Align.START)

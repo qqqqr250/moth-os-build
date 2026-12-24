@@ -8,7 +8,7 @@ Breaks: olddeb-repo (<< 13.0.0)
 Replaces: olddeb-repo (<< 13.0.0)
 Section: misc
 Priority: optional
-Homepage: https://github.com/qqqqr250/olddeb
+Homepage: https://github.com/qqqqr250/moth-os
 Description: MOTH OS apt repository
  Adds the signed MOTH OS package repository, depends on its archive keyring
  (moth-keyring) and ships the moth-enable-repo helper, so MOTH OS components

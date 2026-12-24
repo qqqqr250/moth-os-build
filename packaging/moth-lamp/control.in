@@ -6,7 +6,7 @@ Installed-Size: @SIZE@
 Depends: @DEPENDS@
 Section: misc
 Priority: optional
-Homepage: https://github.com/qqqqr250/olddeb
+Homepage: https://github.com/qqqqr250/moth-os
 Description: MOTH OS low-power lamp scenario
  The CLI-first low-power scenario: pulls in moth-base (zram, earlyoom,
  default-deny firewall, mothctl, presets). Apply the home-LAN role with

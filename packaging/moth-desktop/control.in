@@ -9,7 +9,7 @@ Breaks: olddeb-desktop (<< 13.0.0)
 Replaces: olddeb-desktop (<< 13.0.0)
 Section: misc
 Priority: optional
-Homepage: https://github.com/qqqqr250/olddeb
+Homepage: https://github.com/qqqqr250/moth-os
 Description: MOTH OS desktop session (Openbox + deshell)
  The opt-in X session started by startx: Xorg, Openbox and the deshell panel,
  launcher, notifications and tray. Ships the system-wide deshell, the MOTH OS

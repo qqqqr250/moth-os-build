@@ -6,7 +6,7 @@ Installed-Size: @SIZE@
 Depends: moth-repo (>= 13.0.0)
 Section: misc
 Priority: optional
-Homepage: https://github.com/qqqqr250/olddeb
+Homepage: https://github.com/qqqqr250/moth-os
 Description: OldDeb apt repository (transitional package)
  OldDeb has become MOTH OS. This transitional package depends on moth-repo
  (which pulls in moth-keyring and switches to /etc/apt/sources.list.d/moth.list);

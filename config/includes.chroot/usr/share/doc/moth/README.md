@@ -269,8 +269,8 @@ marker lives at `/etc/moth/installed`.
 
 ## Updates
 
-MOTH OS components come from the MOTH OS apt repository (same URL and signing
-key as OldDeb), already configured:
+MOTH OS components come from the MOTH OS apt repository, signed by the same
+archive key as OldDeb, already configured:
 
 ```sh
 sudo apt update && sudo apt upgrade
@@ -296,16 +296,20 @@ Fingerprint: DC18 1961 AEEF C176 D809  917A 54A9 58D0 051A 5060
 
 The keyring is at `/usr/share/keyrings/moth-archive-keyring.gpg` and
 `/etc/apt/sources.list.d/moth.list` uses
-`deb [signed-by=/usr/share/keyrings/moth-archive-keyring.gpg] https://qqqqr250.github.io/olddeb/repo ./`.
+`deb [signed-by=/usr/share/keyrings/moth-archive-keyring.gpg] https://qqqqr250.github.io/moth-os/repo ./`.
 Check the installed key with
 `gpg --show-keys --with-fingerprint /usr/share/keyrings/moth-archive-keyring.gpg`;
 a copy is also published in the repository directory. On older systems run
-`sudo moth-enable-repo` once to write the signed-by sources line (and
-`--install` to also install/upgrade the packages).
+`sudo moth-enable-repo` (or the old `sudo olddeb-enable-repo`) once to write
+the signed-by sources line (and `--install` to also install/upgrade the
+packages).
 
 ### Upgrading from OldDeb 12
 
-A normal `sudo apt update && sudo apt upgrade` migrates the system:
+A normal `sudo apt update && sudo apt upgrade` migrates the system. Existing
+OldDeb 12 apt sources use the old `https://qqqqr250.github.io/olddeb/repo`
+URL; it keeps serving the same signed repository as a mirror through 13.0.0,
+so the transitional packages are found:
 
 - `olddeb-base`, `olddeb-desktop`, `olddeb-browser`, `olddeb-repo` and
   `olddeb-fetch` are empty transitional packages at 13.0.0 that depend on
@@ -392,5 +396,5 @@ desktop's own background activity.
 
 ## More
 
-- https://qqqqr250.github.io/olddeb/
-- https://github.com/qqqqr250/olddeb
+- https://qqqqr250.github.io/moth-os/
+- https://github.com/qqqqr250/moth-os

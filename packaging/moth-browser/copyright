@@ -1,6 +1,6 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: MOTH OS
-Source: https://github.com/qqqqr250/olddeb
+Source: https://github.com/qqqqr250/moth-os
 
 Files: *
 Copyright: 2026 MOTH OS contributors

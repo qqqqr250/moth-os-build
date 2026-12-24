@@ -6,7 +6,7 @@ Installed-Size: @SIZE@
 Depends: @DEPENDS@
 Section: misc
 Priority: optional
-Homepage: https://github.com/qqqqr250/olddeb
+Homepage: https://github.com/qqqqr250/moth-os
 Description: MOTH OS desktop scenario
  The full desktop scenario: pulls in moth-base, moth-desktop (Openbox +
  deshell, MOTH Settings and Store) and the default browser (moth-browser).

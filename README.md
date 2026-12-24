@@ -4,8 +4,8 @@ Live-build source for **MOTH OS 13 (飞蛾系统)**, formerly OldDeb 12:
 the ISO configuration, chroot hooks, package lists and the scripts that turn
 them into the released images.
 
-- Product repository: <https://github.com/qqqqr250/olddeb>
-- Documentation: <https://qqqqr250.github.io/olddeb/>
+- Product repository: <https://github.com/qqqqr250/moth-os>
+- Documentation: <https://qqqqr250.github.io/moth-os/>
 
 | | |
 |---|---|
@@ -38,9 +38,11 @@ them into the released images.
   and an `/usr/bin/olddeb` compatibility shim.
 - **Signed APT repository + keyring package.** `moth-keyring` carries
   `/usr/share/keyrings/moth-archive-keyring.gpg`; `moth-repo` depends on it and
-  installs `/etc/apt/sources.list.d/moth.list`. The repository URL and GPG key
-  identity are unchanged, so existing OldDeb installs verify the new release
-  and upgrade in place.
+  installs `/etc/apt/sources.list.d/moth.list` pointing at
+  `https://qqqqr250.github.io/moth-os/repo`. The GPG key identity is unchanged,
+  and the old `https://qqqqr250.github.io/olddeb/repo` URL stays available as a
+  mirror, so existing OldDeb installs verify the new release and upgrade in
+  place.
 - **Scenario metapackages and migration.** `moth-base`, `moth-desktop`,
   `moth-browser`, `moth-keyring`, `moth-repo`, `moth-lamp`, `moth-desk`;
   empty transitional `olddeb-base`, `olddeb-desktop`, `olddeb-browser`,
@@ -53,8 +55,8 @@ them into the released images.
 On a Debian 12 or Ubuntu host:
 
 ```sh
-git clone https://github.com/qqqqr250/olddeb-build
-cd olddeb-build
+git clone https://github.com/qqqqr250/moth-os-build
+cd moth-os-build
 sudo ./scripts/setup-host.sh        # once
 sudo ./scripts/build.sh i386        # or amd64
 sudo ./scripts/make-disk-image.sh i386
@@ -185,7 +187,7 @@ The same files are also built as Debian packages, so an installed system can
 update in place instead of reinstalling:
 
 ```
-https://qqqqr250.github.io/olddeb/repo
+https://qqqqr250.github.io/moth-os/repo
 ```
 
 `build.sh` runs `make-packages.sh`, stages the matching `.deb` files in the
@@ -197,14 +199,21 @@ installs them. That gives the image dpkg ownership and
 sudo apt update && sudo apt upgrade
 ```
 
-updates the `moth-*` packages alongside Debian. To publish a release, build
-the packages and regenerate the flat repository, then copy `repo/` to
-`docs/repo/` in the product repository:
+updates the `moth-*` packages alongside Debian. The repository is published at
+`https://qqqqr250.github.io/moth-os/repo` (GitHub Pages from `docs/` in
+`qqqqr250/moth-os`). To publish a release, build the packages and regenerate
+the flat repository:
 
 ```sh
 VERSION=13.0.0 ./scripts/make-packages.sh
 ./scripts/make-repo.sh
 ```
+
+Then copy `repo/` to `docs/repo/` in `qqqqr250/moth-os` **and** to `docs/repo/`
+in the legacy mirror repository `qqqqr250/olddeb`. The mirror keeps the old
+`https://qqqqr250.github.io/olddeb/repo` URL working, so OldDeb 12 systems with
+`olddeb.list` receive the 13.0.0 transitional packages; its `docs/index.html`
+is only a redirect to the new site.
 
 Package map:
 
