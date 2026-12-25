@@ -96,6 +96,7 @@ cat > "$BUILD/auto/config" <<EOF
 #!/bin/sh
 set -e
 lb config noauto \\
+    --mode debian \\
     --distribution "$DIST" \\
     --architecture "$ARCH" \\
     --bootstrap debootstrap \\
