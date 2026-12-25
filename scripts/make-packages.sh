@@ -173,8 +173,12 @@ add moth-desktop \
     usr/share/applications/moth-manual.desktop \
     usr/share/applications/moth-links2.desktop \
     usr/share/applications/moth-w3m.desktop \
-    usr/share/icons/hicolor/scalable/apps/moth-settings.svg \
-    usr/share/icons/hicolor/scalable/apps/moth-store.svg \
+    usr/share/icons/hicolor/48x48/apps/moth-installer.png \
+    usr/share/icons/hicolor/48x48/apps/moth-settings.png \
+    usr/share/icons/hicolor/48x48/apps/moth-store.png \
+    usr/share/icons/hicolor/256x256/apps/moth-installer.png \
+    usr/share/icons/hicolor/256x256/apps/moth-settings.png \
+    usr/share/icons/hicolor/256x256/apps/moth-store.png \
     usr/share/doc/deshell
 stage_common moth-desktop
 # /etc/X11/xinit/xinitrc belongs to xinit; ship ours aside and install it in

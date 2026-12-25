@@ -189,7 +189,7 @@ class InstallerWindow(Gtk.ApplicationWindow):
         width = min(780, max(620, screen.get_width() - 80))
         height = min(600, max(480, screen.get_height() - 80))
         self.set_default_size(width, height)
-        self.set_icon_name("drive-harddisk")
+        self.set_icon_name("moth-installer")
         self.set_border_width(0)
 
         provider = Gtk.CssProvider()
@@ -264,7 +264,7 @@ class InstallerWindow(Gtk.ApplicationWindow):
     def _welcome_page(self) -> Gtk.Widget:
         box = page_box()
         box.set_valign(Gtk.Align.CENTER)
-        icon = Gtk.Image.new_from_icon_name("drive-harddisk",
+        icon = Gtk.Image.new_from_icon_name("moth-installer",
                                             Gtk.IconSize.DIALOG)
         icon.set_pixel_size(96)
         icon.get_style_context().add_class("welcome-icon")
@@ -1025,7 +1025,7 @@ class InstallerApp(Gtk.Application):
 
 
 def main(argv: list[str] | None = None) -> int:
-    Gtk.Window.set_default_icon_name("drive-harddisk")
+    Gtk.Window.set_default_icon_name("moth-installer")
     GLib.set_prgname("moth-installer")
     GLib.set_application_name("MOTH OS Installer")
     argv = list(sys.argv[1:] if argv is None else argv)
