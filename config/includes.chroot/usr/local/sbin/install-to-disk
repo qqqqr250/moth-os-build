@@ -930,7 +930,7 @@ rsync -aHAX --numeric-ids \
     --exclude=/proc/* --exclude=/sys/* --exclude=/dev/* --exclude=/run/* \
     --exclude=/tmp/* --exclude=/var/tmp/* --exclude=/mnt/* --exclude=/media/* \
     --exclude=/live/* --exclude=/lib/live/mount/* \
-    --exclude=/boot/efi/* \
+    --exclude=/boot/efi \
     "$SQ/" "$MNT/" || die "rsync failed"
 status "Configuring the installed system ..." 62
 

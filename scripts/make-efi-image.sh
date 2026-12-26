@@ -71,7 +71,9 @@ mkdir -p "$(dirname "$OUT")"
 mkfs.fat -C -F 16 -n MOTHEFI "$OUT" "$(( SIZE_MB * 1024 ))" >/dev/null
 
 export MTOOLS_SKIP_CHECK=1
-mmd -i "$OUT" ::/EFI ::/EFI/BOOT ::/EFI/debian
+mmd -i "$OUT" ::/EFI
+mmd -i "$OUT" ::/EFI/BOOT
+mmd -i "$OUT" ::/EFI/debian
 
 # /EFI/BOOT/BOOTX64.EFI is the removable-media fallback path UEFI firmware
 # uses when no NVRAM boot entry exists; shim loads grubx64.efi from its own

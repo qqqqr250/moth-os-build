@@ -100,10 +100,6 @@ mkfs.ext4 -F -L moth "$PART" >/dev/null
 
 MNT="$(mktemp -d)"
 mount "$PART" "$MNT"
-if [ -n "$ESP_PART" ]; then
-    mkdir -p "$MNT/boot/efi"
-    mount "$ESP_PART" "$MNT/boot/efi"
-fi
 
 echo "==> Copying root filesystem"
 rsync -aHAX --numeric-ids \
@@ -111,6 +107,13 @@ rsync -aHAX --numeric-ids \
     --exclude=/tmp/* --exclude=/var/tmp/* --exclude=/mnt/* --exclude=/media/* \
     --exclude=/boot/efi/* \
     "$CHROOT/" "$MNT/"
+
+# Mount the ESP only after the rsync: writing into a FAT mount as root makes
+# rsync fail on ownership/permission updates.
+if [ -n "$ESP_PART" ]; then
+    mkdir -p "$MNT/boot/efi"
+    mount "$ESP_PART" "$MNT/boot/efi"
+fi
 
 ROOT_UUID="$(blkid -s UUID -o value "$PART")"
 if [ -n "$ESP_PART" ]; then

@@ -67,7 +67,70 @@ if [ "$UEFI" = 1 ] && [ "$ARCH" != amd64 ]; then
     exit 1
 fi
 
-ARGS=(-m "$RAM" -cpu "$CPU" -nic user,model=e1000 -vga std)
+VARS_TMP=""
+cleanup() {
+    [ -n "$VARS_TMP" ] && rm -f "$VARS_TMP"
+    return 0
+}
+trap cleanup EXIT
+
+ovmf_find() {
+    local p
+    for p in "$@"; do
+        if [ -f "$p" ]; then
+            echo "$p"
+            return 0
+        fi
+    done
+    return 1
+}
+
+# Machine and firmware options come first; -machine must precede devices.
+MACHINE_ARGS=()
+if [ "$UEFI" = 1 ]; then
+    if [ "$SECUREBOOT" = 1 ]; then
+        CODE="${OVMF_CODE:-$(ovmf_find \
+            /usr/share/OVMF/OVMF_CODE_4M.secboot.fd \
+            /usr/share/OVMF/OVMF_CODE_2M.secboot.fd \
+            /usr/share/OVMF/OVMF_CODE.secboot.fd \
+            /usr/share/ovmf/OVMF_CODE.secboot.fd || true)}"
+        VARS_SRC="${OVMF_VARS:-$(ovmf_find \
+            /usr/share/OVMF/OVMF_VARS_4M.ms.fd \
+            /usr/share/OVMF/OVMF_VARS_2M.ms.fd \
+            /usr/share/OVMF/OVMF_VARS.ms.fd \
+            /usr/share/ovmf/OVMF_VARS.ms.fd || true)}"
+        [ -n "$CODE" ] && [ -n "$VARS_SRC" ] || {
+            echo "ERROR: OVMF Secure Boot firmware not found (install ovmf, or set OVMF_CODE/OVMF_VARS)." >&2
+            exit 1
+        }
+        # SMM is required for Secure Boot variable protection.
+        MACHINE_ARGS+=(-machine q35,smm=on
+                       -global driver=cfi.pflash01,property=secure,value=on)
+    else
+        CODE="${OVMF_CODE:-$(ovmf_find \
+            /usr/share/OVMF/OVMF_CODE_4M.fd \
+            /usr/share/OVMF/OVMF_CODE_2M.fd \
+            /usr/share/OVMF/OVMF_CODE.fd \
+            /usr/share/ovmf/OVMF_CODE.fd || true)}"
+        VARS_SRC="${OVMF_VARS:-$(ovmf_find \
+            /usr/share/OVMF/OVMF_VARS_4M.fd \
+            /usr/share/OVMF/OVMF_VARS_2M.fd \
+            /usr/share/OVMF/OVMF_VARS.fd \
+            /usr/share/ovmf/OVMF_VARS.fd || true)}"
+        [ -n "$CODE" ] && [ -n "$VARS_SRC" ] || {
+            echo "ERROR: OVMF firmware not found (install ovmf, or set OVMF_CODE/OVMF_VARS)." >&2
+            exit 1
+        }
+        MACHINE_ARGS+=(-machine q35)
+    fi
+    # The NVRAM template must be writable, so boot from a private copy.
+    VARS_TMP="$(mktemp "${TMPDIR:-/tmp}/moth-ovmf-vars.XXXXXX")"
+    cp "$VARS_SRC" "$VARS_TMP"
+    MACHINE_ARGS+=(-drive "if=pflash,format=raw,readonly=on,file=$CODE"
+                   -drive "if=pflash,format=raw,file=$VARS_TMP")
+fi
+
+ARGS=("${MACHINE_ARGS[@]}" -m "$RAM" -cpu "$CPU" -nic user,model=e1000 -vga std)
 
 if [ "$BOOT_DISK" = 1 ]; then
     IMGZ="$ROOT/out/moth-13-$ARCH.img.zst"
@@ -90,67 +153,6 @@ else
         exit 1
     }
     ARGS+=(-cdrom "$ISO" -boot d)
-fi
-
-VARS_TMP=""
-cleanup() {
-    [ -n "$VARS_TMP" ] && rm -f "$VARS_TMP"
-    return 0
-}
-trap cleanup EXIT
-
-ovmf_find() {
-    local p
-    for p in "$@"; do
-        if [ -f "$p" ]; then
-            echo "$p"
-            return 0
-        fi
-    done
-    return 1
-}
-
-if [ "$UEFI" = 1 ]; then
-    if [ "$SECUREBOOT" = 1 ]; then
-        CODE="${OVMF_CODE:-$(ovmf_find \
-            /usr/share/OVMF/OVMF_CODE_4M.secboot.fd \
-            /usr/share/OVMF/OVMF_CODE_2M.secboot.fd \
-            /usr/share/OVMF/OVMF_CODE.secboot.fd \
-            /usr/share/ovmf/OVMF_CODE.secboot.fd || true)}"
-        VARS_SRC="${OVMF_VARS:-$(ovmf_find \
-            /usr/share/OVMF/OVMF_VARS_4M.ms.fd \
-            /usr/share/OVMF/OVMF_VARS_2M.ms.fd \
-            /usr/share/OVMF/OVMF_VARS.ms.fd \
-            /usr/share/ovmf/OVMF_VARS.ms.fd || true)}"
-        [ -n "$CODE" ] && [ -n "$VARS_SRC" ] || {
-            echo "ERROR: OVMF Secure Boot firmware not found (install ovmf, or set OVMF_CODE/OVMF_VARS)." >&2
-            exit 1
-        }
-        # SMM is required for Secure Boot variable protection.
-        ARGS+=(-machine q35,smm=on -global driver=cfi.pflash01,property=secure,value=on)
-    else
-        CODE="${OVMF_CODE:-$(ovmf_find \
-            /usr/share/OVMF/OVMF_CODE_4M.fd \
-            /usr/share/OVMF/OVMF_CODE_2M.fd \
-            /usr/share/OVMF/OVMF_CODE.fd \
-            /usr/share/ovmf/OVMF_CODE.fd || true)}"
-        VARS_SRC="${OVMF_VARS:-$(ovmf_find \
-            /usr/share/OVMF/OVMF_VARS_4M.fd \
-            /usr/share/OVMF/OVMF_VARS_2M.fd \
-            /usr/share/OVMF/OVMF_VARS.fd \
-            /usr/share/ovmf/OVMF_VARS.fd || true)}"
-        [ -n "$CODE" ] && [ -n "$VARS_SRC" ] || {
-            echo "ERROR: OVMF firmware not found (install ovmf, or set OVMF_CODE/OVMF_VARS)." >&2
-            exit 1
-        }
-    fi
-    # The NVRAM template must be writable, so boot from a private copy.
-    VARS_TMP="$(mktemp "${TMPDIR:-/tmp}/moth-ovmf-vars.XXXXXX")"
-    cp "$VARS_SRC" "$VARS_TMP"
-    ARGS+=(-drive "if=pflash,format=raw,readonly=on,file=$CODE"
-           -drive "if=pflash,format=raw,file=$VARS_TMP")
-    echo "UEFI firmware: $CODE"
-    echo "UEFI NVRAM:    $VARS_SRC"
 fi
 
 if [ "$PERSISTENCE" = 1 ]; then

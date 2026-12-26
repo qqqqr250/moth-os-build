@@ -154,24 +154,35 @@ if [ "$ARCH" = amd64 ]; then
     # isolinux boots on BIOS.
     echo "==> Building the UEFI boot image (shim + signed GRUB)"
     GRUB_CFG="$BUILD/moth-efi-grub.cfg"
+    # Each entry finds the ISO9660 volume by its label and falls back to the
+    # kernel file, so the menu works from CD, USB and Ventoy alike.
     cat > "$GRUB_CFG" <<EOF
 set default=0
 set timeout=5
 
 menuentry "MOTH OS 13 (bookworm) -- Live" {
     search --no-floppy --set=root --label MOTH_13
+    if [ ! -e /live/vmlinuz ]; then
+        search --no-floppy --set=root --file /live/vmlinuz
+    fi
     linux /live/vmlinuz boot=live config $BOOTAPPEND
     initrd /live/initrd.img
 }
 
 menuentry "MOTH OS 13 (bookworm) -- Live (failsafe)" {
     search --no-floppy --set=root --label MOTH_13
+    if [ ! -e /live/vmlinuz ]; then
+        search --no-floppy --set=root --file /live/vmlinuz
+    fi
     linux /live/vmlinuz boot=live config $BOOTAPPEND $BOOTAPPEND_FAILSAFE
     initrd /live/initrd.img
 }
 
 menuentry "MOTH OS 13 (bookworm) -- Live (serial console)" {
     search --no-floppy --set=root --label MOTH_13
+    if [ ! -e /live/vmlinuz ]; then
+        search --no-floppy --set=root --file /live/vmlinuz
+    fi
     linux /live/vmlinuz boot=live config $BOOTAPPEND console=ttyS0,115200
     initrd /live/initrd.img
 }
@@ -190,6 +201,10 @@ EOF
         fi
     done
     if [ -z "$MBR_TEMPLATE" ]; then
+        MBR_TEMPLATE="$(dpkg -L syslinux-common isolinux 2>/dev/null |
+            grep -m1 '/isohdpfx\.bin$' || true)"
+    fi
+    if [ -z "$MBR_TEMPLATE" ] || [ ! -f "$MBR_TEMPLATE" ]; then
         echo "ERROR: isohdpfx.bin not found. Run ./scripts/setup-host.sh first." >&2
         exit 1
     fi
@@ -202,11 +217,13 @@ EOF
     # isolinux El Torito image and the isohybrid MBR; UEFI gets the ESP as an
     # El Torito EFI image (platform 0xEF) that is also listed as an MBR 0xEF /
     # GPT partition, so a dd'ed USB stick boots on UEFI firmware as well.
+    # The ISO options mirror what live-build's genisoimage stage used
+    # (-r -J -l), with -joliet-long for long names.
     echo "==> Building the BIOS + UEFI hybrid ISO"
     ISO="$BUILD/moth-13-${ARCH}-hybrid.iso"
     rm -f "$ISO" "$BUILD/binary/isolinux/boot.cat"
     xorriso -as mkisofs \
-        -r -J -joliet-long -l -iso-level 3 \
+        -r -J -joliet-long -l \
         -V "MOTH_13" \
         -A "MOTH OS" -p "MOTH OS build" -P "MOTH OS" \
         -isohybrid-mbr "$MBR_TEMPLATE" \
@@ -232,7 +249,7 @@ sha256sum "$OUT" > "$OUT.sha256"
 if [ "$ARCH" = amd64 ]; then
     # Fail the build if either boot path is missing from the finished ISO.
     ELTORITO="$(xorriso -indev "$OUT" -report_el_torito plain 2>/dev/null || true)"
-    if ! grep -q 'efi.img' <<<"$ELTORITO" || ! grep -qi 'efi' <<<"$ELTORITO"; then
+    if ! grep -q 'efi.img' <<<"$ELTORITO"; then
         echo "ERROR: $OUT has no UEFI boot image." >&2
         exit 1
     fi
