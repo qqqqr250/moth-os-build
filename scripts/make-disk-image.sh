@@ -1,5 +1,11 @@
 #!/bin/bash
-# Build a raw BIOS disk image from a completed build. Usage: [SIZE=2G] ./scripts/make-disk-image.sh [i386|amd64]
+# Build a raw disk image from a completed build.
+# Usage: [SIZE=2G] ./scripts/make-disk-image.sh [i386|amd64]
+#
+# i386: MBR + ext4, BIOS GRUB only.
+# amd64: MBR + ESP (FAT32) + ext4, BIOS GRUB (i386-pc) and UEFI Secure Boot
+#        GRUB (shim-signed + grub-efi-amd64-signed), so the image boots on
+#        BIOS and on UEFI firmware with Secure Boot enabled.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -15,6 +21,16 @@ CHROOT="$WORK/$ARCH/chroot"
     echo "ERROR: $CHROOT not found. Build first: ./scripts/build.sh $ARCH" >&2
     exit 1
 }
+
+if [ "$ARCH" = amd64 ]; then
+    for f in "$CHROOT/usr/lib/shim/shimx64.efi.signed" \
+             "$CHROOT/usr/lib/grub/x86_64-efi-signed/grubx64.efi.signed"; do
+        [ -f "$f" ] || {
+            echo "ERROR: $f is missing from the chroot; rebuild with ./scripts/build.sh amd64." >&2
+            exit 1
+        }
+    done
+fi
 
 # dpkg needs start-stop-daemon. live-build moves it aside while it works, and an
 # interrupted run can leave it missing; shipping that would break apt.
@@ -55,27 +71,59 @@ rm -f "$IMG" "$IMG.zst" "$IMG.zst.sha256"
 
 echo "==> Creating $SIZE image ($USED_MB MB used in chroot)"
 truncate -s "$SIZE" "$IMG"
-parted -s "$IMG" mklabel msdos
-parted -s "$IMG" mkpart primary ext4 2MiB 100%
-parted -s "$IMG" set 1 boot on
+
+ESP_PART=""
+if [ "$ARCH" = amd64 ]; then
+    # Partition 1 is the EFI System Partition (FAT32, 256 MiB), partition 2
+    # the ext4 root. The MBR stays in charge for BIOS boot: grub-pc embeds
+    # core.img in the post-MBR gap before partition 1.
+    parted -s "$IMG" mklabel msdos
+    parted -s "$IMG" mkpart primary fat32 2MiB 258MiB
+    parted -s "$IMG" set 1 esp on
+    parted -s "$IMG" mkpart primary ext4 258MiB 100%
+    parted -s "$IMG" set 2 boot on
+else
+    parted -s "$IMG" mklabel msdos
+    parted -s "$IMG" mkpart primary ext4 2MiB 100%
+    parted -s "$IMG" set 1 boot on
+fi
 
 LOOP="$(losetup --find --show -P "$IMG")"
-PART="${LOOP}p1"
+if [ "$ARCH" = amd64 ]; then
+    ESP_PART="${LOOP}p1"
+    PART="${LOOP}p2"
+    mkfs.vfat -F 32 -n MOTHEFI "$ESP_PART" >/dev/null
+else
+    PART="${LOOP}p1"
+fi
 mkfs.ext4 -F -L moth "$PART" >/dev/null
 
 MNT="$(mktemp -d)"
 mount "$PART" "$MNT"
+if [ -n "$ESP_PART" ]; then
+    mkdir -p "$MNT/boot/efi"
+    mount "$ESP_PART" "$MNT/boot/efi"
+fi
 
 echo "==> Copying root filesystem"
 rsync -aHAX --numeric-ids \
     --exclude=/proc/* --exclude=/sys/* --exclude=/dev/* --exclude=/run/* \
     --exclude=/tmp/* --exclude=/var/tmp/* --exclude=/mnt/* --exclude=/media/* \
+    --exclude=/boot/efi/* \
     "$CHROOT/" "$MNT/"
 
 ROOT_UUID="$(blkid -s UUID -o value "$PART")"
-cat > "$MNT/etc/fstab" <<EOF
+if [ -n "$ESP_PART" ]; then
+    ESP_UUID="$(blkid -s UUID -o value "$ESP_PART")"
+    cat > "$MNT/etc/fstab" <<EOF
+UUID=$ROOT_UUID  /  ext4  errors=remount-ro  0  1
+UUID=$ESP_UUID  /boot/efi  vfat  umask=0077  0  2
+EOF
+else
+    cat > "$MNT/etc/fstab" <<EOF
 UUID=$ROOT_UUID  /  ext4  errors=remount-ro  0  1
 EOF
+fi
 
 echo moth > "$MNT/etc/hostname"
 cat > "$MNT/etc/hosts" <<'EOF'
@@ -153,7 +201,46 @@ GRUB_DISABLE_OS_PROBER=true
 EOF
 
 echo "==> Installing GRUB"
+
+# write_efi_stub MNT ROOT_UUID PREFIX
+# Debian's signed GRUB has the hard-coded prefix /EFI/debian, and shim loads
+# grubx64.efi from its own directory. The stub searches the root filesystem by
+# UUID and hands over to the real /boot/grub/grub.cfg written by update-grub.
+# Copies are placed in EFI/debian (signed GRUB's prefix), EFI/BOOT (removable
+# fallback path used by firmware without an NVRAM entry) and EFI/moth.
+write_efi_stub() {
+    local mnt="$1" uuid="$2" prefix="$3"
+    local esp="$mnt/boot/efi"
+    local shim="$mnt/usr/lib/shim/shimx64.efi.signed"
+    local grub="$mnt/usr/lib/grub/x86_64-efi-signed/grubx64.efi.signed"
+    local cfg
+    cfg="$(mktemp)"
+    cat > "$cfg" <<EOF
+search.fs_uuid $uuid root
+set prefix=(\$root)'$prefix'
+configfile \$prefix/grub.cfg
+EOF
+    install -d "$esp/EFI/debian" "$esp/EFI/BOOT" "$esp/EFI/moth"
+    install -m 0644 "$cfg" "$esp/EFI/debian/grub.cfg"
+    install -m 0644 "$cfg" "$esp/EFI/BOOT/grub.cfg"
+    install -m 0644 "$cfg" "$esp/EFI/moth/grub.cfg"
+    install -m 0644 "$shim" "$esp/EFI/debian/shimx64.efi"
+    install -m 0644 "$grub" "$esp/EFI/debian/grubx64.efi"
+    install -m 0644 "$shim" "$esp/EFI/BOOT/BOOTX64.EFI"
+    install -m 0644 "$grub" "$esp/EFI/BOOT/grubx64.efi"
+    rm -f "$cfg"
+}
+
 chroot "$MNT" grub-install --target=i386-pc --recheck "$LOOP" >/dev/null
+if [ -n "$ESP_PART" ]; then
+    # --uefi-secure-boot installs shim + signed GRUB; --force-extra-removable
+    # also writes the EFI/BOOT/BOOTX64.EFI fallback path; --no-nvram keeps the
+    # image bootable on any machine without registering a host-specific entry.
+    chroot "$MNT" grub-install --target=x86_64-efi \
+        --efi-directory=/boot/efi --bootloader-id=moth \
+        --uefi-secure-boot --no-nvram --force-extra-removable --recheck >/dev/null
+    write_efi_stub "$MNT" "$ROOT_UUID" "/boot/grub"
+fi
 chroot "$MNT" update-grub >/dev/null
 
 sync

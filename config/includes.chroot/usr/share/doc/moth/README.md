@@ -339,6 +339,9 @@ On the live desktop, open **Install MOTH OS to disk** from the launcher (or
 run `moth-installer`). The graphical wizard asks for the target disk, computer
 name, user password, language and keyboard layout, then shows a summary before
 anything is written. It installs GRUB and shows the progress of each stage.
+On UEFI systems (amd64) it creates a GPT disk with an EFI System Partition and
+installs the Microsoft-signed shim + Debian-signed GRUB, so the system boots
+with Secure Boot enabled; on BIOS it installs GRUB to the MBR as before.
 The same options — desktop environment, automatic desktop login, SSH and LUKS
 encryption — are available in the wizard.
 

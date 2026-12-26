@@ -7,6 +7,12 @@ ARCH="$(dpkg --print-architecture)"
 # intel-microcode is in the shared package list; amd64 needs the AMD blob too.
 if [ "$ARCH" = "amd64" ]; then
     apt-get install -y --no-install-recommends amd64-microcode
+    # UEFI + Secure Boot: Microsoft-signed shim, Debian-signed GRUB and the
+    # x86_64-efi modules grub-install needs in the live system (for the
+    # installer) and in the installed system. i386 has no signed shim, so it
+    # stays BIOS-only.
+    apt-get install -y --no-install-recommends \
+        shim-signed grub-efi-amd64-signed grub-efi-amd64-bin efibootmgr mokutil
 fi
 
 # Services needed on old/low-RAM machines.

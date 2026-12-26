@@ -12,7 +12,7 @@ them into the released images.
 | Distribution | Debian 12 "bookworm" |
 | Version | 13.0.0 (upgrades in place from OldDeb 12) |
 | Architectures | i386 (`linux-image-686`, non-PAE) and amd64 |
-| Boot | BIOS only - syslinux/isolinux, hybrid ISO |
+| Boot | BIOS (isolinux) + UEFI with Secure Boot on amd64 (shim + signed GRUB); i386 is BIOS-only |
 | Session | CLI by default; `startx` starts Xorg + the chosen desktop (default: Openbox + deshell) |
 | Browser | Helium 0.22.6.1 (amd64), Firefox ESR (i386) |
 | Output | live ISO, raw disk image, rootfs tarball |
@@ -98,20 +98,71 @@ packaging/
   moth-fetch/             vendored fetch source and logo
   olddeb-*/               empty transitional packages (13.0.0) -> moth-*
 scripts/
-  build.sh                ISO build (live-build wrapper)
+  build.sh                ISO build (live-build wrapper + UEFI hybrid ISO)
   build-fetch.sh          build the static amd64/i386 fetch binaries
   build-mothctl.sh        build the static amd64/i386 mothctl control center
   fetch-helium.sh         download/verify the pinned Helium tarball
+  make-efi-image.sh       FAT ESP image with shim + signed GRUB for the ISO
   make-packages.sh        build the moth-*.deb (and transitional olddeb-*.deb)
   make-repo.sh            generate and sign the flat apt repository
-  make-disk-image.sh      MBR/ext4 image with GRUB
+  make-disk-image.sh      MBR/ext4 image with GRUB (amd64: + ESP + UEFI GRUB)
   make-rootfs.sh          rootfs tarball
   setup-host.sh           host dependencies (including gnupg and rustup/musl)
   setup-i386-sysroot.sh   i386 sysroot for the static fetch build
-  test-qemu.sh            boot an artifact in QEMU
+  test-qemu.sh            boot an artifact in QEMU (BIOS, UEFI, Secure Boot)
 tools/
   mothctl/                Rust source of the mothctl control center (std only)
 ```
+
+## UEFI and Secure Boot
+
+The **amd64** edition boots on BIOS and on UEFI firmware, with Secure Boot
+enabled or disabled. The **i386** edition stays BIOS-only: Debian ships no
+Microsoft-signed 32-bit shim, so Secure Boot is not possible there.
+
+The Secure Boot chain is entirely Debian's, nothing is self-signed:
+
+```
+UEFI firmware -> shim (shim-signed, signed by Microsoft UEFI CA)
+              -> GRUB (grub-efi-amd64-signed, signed by Debian)
+              -> Linux kernel + modules (Debian-signed linux-image-amd64)
+              -> live squashfs / installed root filesystem
+```
+
+- **Live ISO**: `scripts/build.sh amd64` installs `shim-signed`,
+  `grub-efi-amd64-signed`, `grub-efi-amd64-bin`, `efibootmgr` and `mokutil`
+  into the chroot, builds a 20 MiB FAT ESP image with
+  `scripts/make-efi-image.sh` (`/EFI/BOOT/BOOTX64.EFI` = shim,
+  `/EFI/BOOT/grubx64.efi` = signed GRUB, `/EFI/debian/grub.cfg` = GRUB menu;
+  the menu mirrors the isolinux Live / failsafe / serial entries) and repacks
+  the binary tree with xorriso as a hybrid ISO: isolinux for BIOS plus the ESP
+  as an El Torito EFI image that is also listed as an MBR 0xEF / GPT
+  partition, so both `-cdrom` and a `dd`'ed USB stick boot on UEFI. The build
+  fails if either boot image is missing from the finished ISO
+  (`xorriso -indev ... -report_el_torito plain`).
+- **Disk image** (`make-disk-image.sh amd64`): partition 1 is a 256 MiB FAT32
+  ESP, partition 2 the ext4 root. GRUB is installed for `i386-pc` (BIOS) and
+  for `x86_64-efi` with `--uefi-secure-boot`; the ESP gets `EFI/BOOT/BOOTX64.EFI`
+  (removable fallback), `EFI/debian/*` (the hard-coded prefix of Debian's
+  signed GRUB) and an `EFI/moth` copy, each with a small `grub.cfg` stub that
+  searches the root filesystem by UUID and chains to `/boot/grub/grub.cfg`.
+- **Installer** (`install-to-disk`): detects UEFI via `/sys/firmware/efi`. On
+  UEFI it partitions GPT (ESP 512 MiB; with LUKS also a 512 MiB `/boot`, then
+  the encrypted root), installs shim + signed GRUB with
+  `grub-install --target=x86_64-efi --uefi-secure-boot --force-extra-removable`
+  (falls back to `--no-nvram` when the live session cannot write firmware boot
+  variables) and writes the same stub. On BIOS it keeps the existing MBR +
+  `grub-pc` layout. Booted from the i386 edition in UEFI mode the installer
+  stops with a clear message.
+- **Testing**: `sudo ./scripts/test-qemu.sh amd64 1024 --uefi` (OVMF, Secure
+  Boot off), `... --secureboot` (OVMF Secure Boot with Microsoft keys
+  enrolled), optionally with `--disk` to boot the raw disk image instead of
+  the ISO. `setup-host.sh` installs `ovmf` and `sbsigntool`.
+
+Third-party out-of-tree kernel modules are not signed by Debian and will be
+refused under Secure Boot unless their key is enrolled with `mokutil`. The
+in-tree modules MOTH OS uses (zram, filesystems, network drivers, etc.) are
+signed with the kernel.
 
 ## Browser
 
@@ -375,6 +426,10 @@ MOTH look and tools:
 - Renames the kernel/initrd to `/live/vmlinuz` and `/live/initrd.img`, rewrites
   the isolinux labels ("MOTH OS 13"), and adds `persistence` to the default
   command line (`hostname=moth`).
+- On amd64, embeds a FAT ESP (shim + signed GRUB + GRUB menu) as a second
+  El Torito boot image and repacks the ISO with xorriso as a BIOS + UEFI
+  hybrid (`-isohybrid-mbr` + `-isohybrid-gpt-basdat`); i386 stays
+  isolinux-only.
 - Creates an isolated empty cpio `bootlogo` archive (live-build 3.0 workaround).
 - Copies hooks from `config/hooks/live/*.chroot` into `config/hooks/*.chroot`,
   since the host live-build version only honours the latter.

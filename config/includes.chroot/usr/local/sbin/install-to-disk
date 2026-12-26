@@ -95,6 +95,24 @@ die() {
     exit 1
 }
 
+# --- firmware mode ---------------------------------------------------------
+# UEFI installations use GPT + an EFI System Partition and install the
+# Microsoft-signed shim + Debian-signed GRUB (Secure Boot). Only the amd64
+# edition carries those binaries; i386 stays BIOS-only.
+UEFI=0
+if [ -d /sys/firmware/efi ]; then
+    UEFI=1
+fi
+if [ "$UEFI" = 1 ]; then
+    if [ "$(dpkg --print-architecture)" != amd64 ]; then
+        die "UEFI installation needs the amd64 edition of MOTH OS. Boot the amd64 ISO, or switch the firmware to BIOS/CSM mode."
+    fi
+    for f in /usr/lib/shim/shimx64.efi.signed \
+             /usr/lib/grub/x86_64-efi-signed/grubx64.efi.signed; do
+        [ -f "$f" ] || die "UEFI boot files are missing from the live system ($f)."
+    done
+fi
+
 # --- locate the live squashfs ---
 SQ=""
 for d in /run/live/rootfs/filesystem.squashfs /lib/live/mount/rootfs/filesystem.squashfs; do
@@ -783,7 +801,78 @@ part_name() {
     esac
 }
 
-if [ "$LUKS" = 1 ]; then
+ESP_PART=""
+if [ "$UEFI" = 1 ]; then
+    # UEFI: GPT with the EFI System Partition first (512 MiB, FAT32).
+    if [ "$LUKS" = 1 ]; then
+        # ESP + 512 MiB unencrypted /boot + one LUKS container for the root.
+        parted -s "$DEV" mklabel gpt || die "parted mklabel failed"
+        parted -s "$DEV" mkpart ESP fat32 1MiB 513MiB ||
+            die "parted mkpart (ESP) failed"
+        parted -s "$DEV" set 1 esp on >/dev/null 2>&1 || true
+        parted -s "$DEV" mkpart boot ext4 513MiB 1025MiB ||
+            die "parted mkpart (boot) failed"
+        parted -s "$DEV" mkpart root ext4 1025MiB 100% ||
+            die "parted mkpart (root) failed"
+        partprobe "$DEV" >/dev/null 2>&1 || true
+        sleep 2
+
+        ESP_PART="$(part_name 1)"
+        BOOT_PART="$(part_name 2)"
+        ROOT_PART="$(part_name 3)"
+        for p in "$ESP_PART" "$BOOT_PART" "$ROOT_PART"; do
+            [ -b "$p" ] || die "Partition $p did not appear."
+        done
+
+        status "Formatting the ESP, $BOOT_PART and the encrypted root ..." 22
+        mkfs.vfat -F 32 -n MOTHEFI "$ESP_PART" >/dev/null ||
+            die "mkfs.vfat failed on $ESP_PART"
+        mkfs.ext4 -F -L moth-boot "$BOOT_PART" >/dev/null ||
+            die "mkfs.ext4 failed on $BOOT_PART"
+        printf '%s' "$LUKS_PASS" |
+            cryptsetup luksFormat --type luks2 --pbkdf pbkdf2 --batch-mode \
+                --key-file - "$ROOT_PART" ||
+            die "cryptsetup luksFormat failed."
+        printf '%s' "$LUKS_PASS" |
+            cryptsetup luksOpen --key-file - "$ROOT_PART" cryptroot ||
+            die "cryptsetup luksOpen failed."
+        mkfs.ext4 -F -L moth-root /dev/mapper/cryptroot >/dev/null ||
+            die "mkfs.ext4 failed on the encrypted root"
+
+        MNT="$(mktemp -d)"
+        mount /dev/mapper/cryptroot "$MNT" || die "Cannot mount the encrypted root."
+        mkdir -p "$MNT/boot"
+        mount "$BOOT_PART" "$MNT/boot" || die "Cannot mount $BOOT_PART"
+        mkdir -p "$MNT/boot/efi"
+        mount "$ESP_PART" "$MNT/boot/efi" || die "Cannot mount $ESP_PART"
+        TARGET_DESC="the encrypted root on $ROOT_PART"
+    else
+        parted -s "$DEV" mklabel gpt || die "parted mklabel failed"
+        parted -s "$DEV" mkpart ESP fat32 1MiB 513MiB ||
+            die "parted mkpart (ESP) failed"
+        parted -s "$DEV" set 1 esp on >/dev/null 2>&1 || true
+        parted -s "$DEV" mkpart root ext4 513MiB 100% ||
+            die "parted mkpart (root) failed"
+        partprobe "$DEV" >/dev/null 2>&1 || true
+        sleep 2
+
+        ESP_PART="$(part_name 1)"
+        PART="$(part_name 2)"
+        [ -b "$ESP_PART" ] || die "Partition $ESP_PART did not appear."
+        [ -b "$PART" ] || die "Partition $PART did not appear."
+
+        status "Creating the ESP and ext4 filesystems ..." 22
+        mkfs.vfat -F 32 -n MOTHEFI "$ESP_PART" >/dev/null ||
+            die "mkfs.vfat failed on $ESP_PART"
+        mkfs.ext4 -F -L moth "$PART" >/dev/null || die "mkfs.ext4 failed"
+
+        MNT="$(mktemp -d)"
+        mount "$PART" "$MNT" || die "Cannot mount $PART"
+        mkdir -p "$MNT/boot/efi"
+        mount "$ESP_PART" "$MNT/boot/efi" || die "Cannot mount $ESP_PART"
+        TARGET_DESC="$PART"
+    fi
+elif [ "$LUKS" = 1 ]; then
     # 512 MiB unencrypted /boot, the rest is one LUKS container.
     parted -s "$DEV" mklabel msdos || die "parted mklabel failed"
     parted -s "$DEV" mkpart primary ext4 2MiB 514MiB ||
@@ -841,6 +930,7 @@ rsync -aHAX --numeric-ids \
     --exclude=/proc/* --exclude=/sys/* --exclude=/dev/* --exclude=/run/* \
     --exclude=/tmp/* --exclude=/var/tmp/* --exclude=/mnt/* --exclude=/media/* \
     --exclude=/live/* --exclude=/lib/live/mount/* \
+    --exclude=/boot/efi/* \
     "$SQ/" "$MNT/" || die "rsync failed"
 status "Configuring the installed system ..." 62
 
@@ -851,16 +941,29 @@ for d in dev proc sys run; do
     mount --bind "/$d" "$MNT/$d" || die "Bind mount of /$d failed."
 done
 
+ESP_UUID=""
+if [ -n "$ESP_PART" ]; then
+    ESP_UUID="$(blkid -s UUID -o value "$ESP_PART")"
+    [ -n "$ESP_UUID" ] || die "Cannot read the UUID of $ESP_PART."
+fi
 if [ "$LUKS" = 1 ]; then
     BOOT_UUID="$(blkid -s UUID -o value "$BOOT_PART")"
     LUKS_UUID="$(cryptsetup luksUUID "$ROOT_PART")"
     [ -n "$BOOT_UUID" ] || die "Cannot read the UUID of $BOOT_PART."
     [ -n "$LUKS_UUID" ] || die "Cannot read the LUKS UUID of $ROOT_PART."
 
-    cat > "$MNT/etc/fstab" <<EOF
+    if [ -n "$ESP_UUID" ]; then
+        cat > "$MNT/etc/fstab" <<EOF
+/dev/mapper/cryptroot  /      ext4  errors=remount-ro  0  1
+UUID=$BOOT_UUID        /boot  ext4  errors=remount-ro  0  2
+UUID=$ESP_UUID         /boot/efi  vfat  umask=0077  0  2
+EOF
+    else
+        cat > "$MNT/etc/fstab" <<EOF
 /dev/mapper/cryptroot  /      ext4  errors=remount-ro  0  1
 UUID=$BOOT_UUID        /boot  ext4  errors=remount-ro  0  2
 EOF
+    fi
 
     cat > "$MNT/etc/crypttab" <<EOF
 cryptroot UUID=$LUKS_UUID none luks
@@ -870,9 +973,16 @@ else
     ROOT_UUID="$(blkid -s UUID -o value "$PART")"
     [ -n "$ROOT_UUID" ] || die "Cannot read the UUID of $PART."
 
-    cat > "$MNT/etc/fstab" <<EOF
+    if [ -n "$ESP_UUID" ]; then
+        cat > "$MNT/etc/fstab" <<EOF
+UUID=$ROOT_UUID  /  ext4  errors=remount-ro  0  1
+UUID=$ESP_UUID  /boot/efi  vfat  umask=0077  0  2
+EOF
+    else
+        cat > "$MNT/etc/fstab" <<EOF
 UUID=$ROOT_UUID  /  ext4  errors=remount-ro  0  1
 EOF
+    fi
     rm -f "$MNT/etc/crypttab"
 fi
 
@@ -929,6 +1039,11 @@ case "$(dpkg --print-architecture)" in
     i386)  BROWSER_NAME="Firefox ESR" ;;
     *)     BROWSER_NAME="none" ;;
 esac
+if [ "$UEFI" = 1 ]; then
+    BOOT_LINE="UEFI (Secure Boot)"
+else
+    BOOT_LINE="BIOS (legacy)"
+fi
 
 # The live medium is CLI-first. An installed system with automatic login also
 # starts the desktop; without it, the user runs startx (or sway for Yami)
@@ -975,6 +1090,7 @@ cat > "$MNT/etc/motd" <<EOF
   Desktop:           $DESKTOP_NAME
   Session:           $DESKTOP_LINE
   Browser:           $BROWSER_NAME
+  Boot:              $BOOT_LINE
   Network:           ip -br a ; cat /etc/resolv.conf
   SSH:               $SSH_LINE
   Encryption:        $ENCRYPT_LINE
@@ -1017,7 +1133,58 @@ if [ "$LUKS" = 1 ]; then
         die "update-initramfs failed; the system would not unlock at boot."
 fi
 
-chroot "$MNT" grub-install --target=i386-pc --recheck "$DEV" >/dev/null || die "grub-install failed."
+# write_efi_stub MNT UUID PREFIX
+# Debian's signed GRUB has the hard-coded prefix /EFI/debian, and shim loads
+# grubx64.efi from its own directory. The stub searches the filesystem that
+# holds /boot by UUID (the root for BIOS-style layouts, the separate /boot
+# partition with LUKS) and hands over to the real grub.cfg written by
+# update-grub. Copies go to EFI/debian (signed GRUB's prefix), EFI/BOOT (the
+# removable fallback path firmware uses without an NVRAM entry) and EFI/moth.
+write_efi_stub() {
+    local mnt="$1" uuid="$2" prefix="$3"
+    local esp="$mnt/boot/efi"
+    local shim="$mnt/usr/lib/shim/shimx64.efi.signed"
+    local grub="$mnt/usr/lib/grub/x86_64-efi-signed/grubx64.efi.signed"
+    local cfg
+    cfg="$(mktemp)"
+    cat > "$cfg" <<EOF
+search.fs_uuid $uuid root
+set prefix=(\$root)'$prefix'
+configfile \$prefix/grub.cfg
+EOF
+    install -d "$esp/EFI/debian" "$esp/EFI/BOOT" "$esp/EFI/moth"
+    install -m 0644 "$cfg" "$esp/EFI/debian/grub.cfg"
+    install -m 0644 "$cfg" "$esp/EFI/BOOT/grub.cfg"
+    install -m 0644 "$cfg" "$esp/EFI/moth/grub.cfg"
+    install -m 0644 "$shim" "$esp/EFI/debian/shimx64.efi"
+    install -m 0644 "$grub" "$esp/EFI/debian/grubx64.efi"
+    install -m 0644 "$shim" "$esp/EFI/BOOT/BOOTX64.EFI"
+    install -m 0644 "$grub" "$esp/EFI/BOOT/grubx64.efi"
+    rm -f "$cfg"
+}
+
+if [ "$UEFI" = 1 ]; then
+    status "Installing the UEFI boot loader (shim + signed GRUB) ..." 86
+    # --uefi-secure-boot installs shim + signed GRUB; --force-extra-removable
+    # also writes the EFI/BOOT/BOOTX64.EFI fallback path. If the firmware boot
+    # variables cannot be written from the live session, retry without NVRAM
+    # registration: the fallback path still boots.
+    if ! chroot "$MNT" grub-install --target=x86_64-efi \
+        --efi-directory=/boot/efi --bootloader-id=moth \
+        --uefi-secure-boot --force-extra-removable --recheck >/dev/null 2>&1; then
+        chroot "$MNT" grub-install --target=x86_64-efi \
+            --efi-directory=/boot/efi --bootloader-id=moth \
+            --uefi-secure-boot --force-extra-removable --no-nvram --recheck >/dev/null ||
+            die "grub-install (UEFI) failed."
+    fi
+    if [ "$LUKS" = 1 ]; then
+        write_efi_stub "$MNT" "$BOOT_UUID" "/grub"
+    else
+        write_efi_stub "$MNT" "$ROOT_UUID" "/boot/grub"
+    fi
+else
+    chroot "$MNT" grub-install --target=i386-pc --recheck "$DEV" >/dev/null || die "grub-install failed."
+fi
 chroot "$MNT" update-grub >/dev/null || die "update-grub failed."
 status "Finishing the installation ..." 96
 

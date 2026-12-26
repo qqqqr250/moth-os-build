@@ -718,6 +718,8 @@ class InstallerWindow(Gtk.ApplicationWindow):
         manual_start = "sway" if desktop == "yami" else "startx"
         rows = [
             ("Disk", self.selected_disk or ""),
+            ("Firmware", "UEFI (Secure Boot)" if os.path.isdir("/sys/firmware/efi")
+             else "BIOS (legacy)"),
             ("Computer name", self.hostname_entry.get_text().strip()),
             ("Language", locale),
             ("Keyboard", self.layout_entry.get_text().strip()),

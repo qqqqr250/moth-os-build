@@ -92,6 +92,11 @@ cat > "$BUILD/config/archives/moth-security.list.chroot" <<EOF
 deb $SEC_MIRROR @DISTRIBUTION@-security @ARCHIVE_AREAS@
 EOF
 
+# Kernel command line of the live system. It is used by the BIOS (isolinux)
+# menu and by the UEFI GRUB menu, so both boot paths start the same system.
+BOOTAPPEND="components quiet loglevel=3 hostname=moth console=tty0 console=ttyS0,115200 persistence persistence-encryption=none live-config.nox11autologin"
+BOOTAPPEND_FAILSAFE="noapic noapm nodma nomce nolapic nosmp"
+
 cat > "$BUILD/auto/config" <<EOF
 #!/bin/sh
 set -e
@@ -124,7 +129,7 @@ lb config noauto \\
     --iso-preparer "MOTH OS build" \\
     --iso-publisher "MOTH OS" \\
     --iso-volume "MOTH_13" \\
-    --bootappend-live "components quiet loglevel=3 hostname=moth console=tty0 console=ttyS0,115200 persistence persistence-encryption=none live-config.nox11autologin" \\
+    --bootappend-live "$BOOTAPPEND" \\
     --checksums sha256 \\
     --compression xz
 # lb_binary_syslinux labels the single-flavour entries with LB_LINUX_FLAVOUR.
@@ -140,8 +145,82 @@ echo
 cd "$BUILD"
 lb build
 
-ISO="$(find "$BUILD" -maxdepth 1 \( -name '*.hybrid.iso' -o -name '*.iso' \) -print -quit)"
-if [ -z "$ISO" ]; then
+if [ "$ARCH" = amd64 ]; then
+    # --- UEFI + Secure Boot boot image -------------------------------------
+    # The amd64 ISO gets a second boot path: a FAT ESP holding Debian's
+    # Microsoft-signed shim, Debian's signed GRUB and this menu. Firmware in
+    # UEFI mode (with or without Secure Boot) starts BOOTX64.EFI -> grubx64.efi
+    # -> the signed Debian kernel from the ISO, the same /live/vmlinuz that
+    # isolinux boots on BIOS.
+    echo "==> Building the UEFI boot image (shim + signed GRUB)"
+    GRUB_CFG="$BUILD/moth-efi-grub.cfg"
+    cat > "$GRUB_CFG" <<EOF
+set default=0
+set timeout=5
+
+menuentry "MOTH OS 13 (bookworm) -- Live" {
+    search --no-floppy --set=root --label MOTH_13
+    linux /live/vmlinuz boot=live config $BOOTAPPEND
+    initrd /live/initrd.img
+}
+
+menuentry "MOTH OS 13 (bookworm) -- Live (failsafe)" {
+    search --no-floppy --set=root --label MOTH_13
+    linux /live/vmlinuz boot=live config $BOOTAPPEND $BOOTAPPEND_FAILSAFE
+    initrd /live/initrd.img
+}
+
+menuentry "MOTH OS 13 (bookworm) -- Live (serial console)" {
+    search --no-floppy --set=root --label MOTH_13
+    linux /live/vmlinuz boot=live config $BOOTAPPEND console=ttyS0,115200
+    initrd /live/initrd.img
+}
+EOF
+    "$ROOT/scripts/make-efi-image.sh" "$BUILD/chroot" "$GRUB_CFG" "$BUILD/moth-efi.img"
+    mkdir -p "$BUILD/binary/boot/grub"
+    install -m 0644 "$BUILD/moth-efi.img" "$BUILD/binary/boot/grub/efi.img"
+
+    MBR_TEMPLATE=""
+    for t in /usr/lib/ISOLINUX/isohdpfx.bin \
+             /usr/lib/syslinux/mbr/isohdpfx.bin \
+             /usr/share/syslinux/isohdpfx.bin; do
+        if [ -f "$t" ]; then
+            MBR_TEMPLATE="$t"
+            break
+        fi
+    done
+    if [ -z "$MBR_TEMPLATE" ]; then
+        echo "ERROR: isohdpfx.bin not found. Run ./scripts/setup-host.sh first." >&2
+        exit 1
+    fi
+    command -v xorriso >/dev/null 2>&1 || {
+        echo "ERROR: xorriso is not installed. Run ./scripts/setup-host.sh first." >&2
+        exit 1
+    }
+
+    # Repack the binary tree as a BIOS + UEFI hybrid ISO. BIOS keeps the
+    # isolinux El Torito image and the isohybrid MBR; UEFI gets the ESP as an
+    # El Torito EFI image (platform 0xEF) that is also listed as an MBR 0xEF /
+    # GPT partition, so a dd'ed USB stick boots on UEFI firmware as well.
+    echo "==> Building the BIOS + UEFI hybrid ISO"
+    ISO="$BUILD/moth-13-${ARCH}-hybrid.iso"
+    rm -f "$ISO" "$BUILD/binary/isolinux/boot.cat"
+    xorriso -as mkisofs \
+        -r -J -joliet-long -l -iso-level 3 \
+        -V "MOTH_13" \
+        -A "MOTH OS" -p "MOTH OS build" -P "MOTH OS" \
+        -isohybrid-mbr "$MBR_TEMPLATE" \
+        -c isolinux/boot.cat \
+        -b isolinux/isolinux.bin -no-emul-boot -boot-load-size 4 -boot-info-table \
+        -eltorito-alt-boot \
+        -e boot/grub/efi.img -no-emul-boot -isohybrid-gpt-basdat \
+        -o "$ISO" "$BUILD/binary" >/dev/null
+else
+    # i386 stays BIOS-only: Debian ships no Microsoft-signed 32-bit shim, so
+    # Secure Boot is not possible there.
+    ISO="$(find "$BUILD" -maxdepth 1 \( -name '*.hybrid.iso' -o -name '*.iso' \) -print -quit)"
+fi
+if [ -z "$ISO" ] || [ ! -s "$ISO" ]; then
     echo "ERROR: build finished but no ISO was produced." >&2
     exit 1
 fi
@@ -149,6 +228,20 @@ fi
 OUT="$ROOT/out/moth-13-${ARCH}-desktop.iso"
 install -m 0644 "$ISO" "$OUT"
 sha256sum "$OUT" > "$OUT.sha256"
+
+if [ "$ARCH" = amd64 ]; then
+    # Fail the build if either boot path is missing from the finished ISO.
+    ELTORITO="$(xorriso -indev "$OUT" -report_el_torito plain 2>/dev/null || true)"
+    if ! grep -q 'efi.img' <<<"$ELTORITO" || ! grep -qi 'efi' <<<"$ELTORITO"; then
+        echo "ERROR: $OUT has no UEFI boot image." >&2
+        exit 1
+    fi
+    if ! grep -q 'isolinux.bin' <<<"$ELTORITO"; then
+        echo "ERROR: $OUT lost its BIOS (isolinux) boot image." >&2
+        exit 1
+    fi
+    echo "==> Boot paths: BIOS (isolinux) + UEFI/Secure Boot (shim + signed GRUB)"
+fi
 
 PKG="$(find "$BUILD" -maxdepth 1 -name 'live-image-*.packages' -print -quit || true)"
 if [ -n "$PKG" ]; then
