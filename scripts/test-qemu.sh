@@ -11,6 +11,7 @@
 #                   instead of the ISO
 # Environment:
 #   SERIAL=1        no display, serial console on stdio
+#   QEMU_TIMEOUT=.. stop QEMU after N seconds (uses timeout(1); exit 124)
 #   OVMF_CODE=...   override the OVMF code firmware file
 #   OVMF_VARS=...   override the OVMF NVRAM template
 #
@@ -169,8 +170,17 @@ if [ "$PERSISTENCE" = 1 ]; then
     ARGS+=(-drive "file=$IMG,format=raw,if=ide")
 fi
 
+RUN=()
+if [ -n "${QEMU_TIMEOUT:-}" ]; then
+    command -v timeout >/dev/null 2>&1 || {
+        echo "ERROR: QEMU_TIMEOUT is set but timeout(1) is not available." >&2
+        exit 1
+    }
+    RUN=(timeout --kill-after=10 "$QEMU_TIMEOUT")
+fi
+
 if [ "${SERIAL:-0}" = "1" ]; then
-    "$QEMU" "${ARGS[@]}" -display none -serial mon:stdio
+    "${RUN[@]}" "$QEMU" "${ARGS[@]}" -display none -serial mon:stdio
 else
-    "$QEMU" "${ARGS[@]}"
+    "${RUN[@]}" "$QEMU" "${ARGS[@]}"
 fi
