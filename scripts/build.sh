@@ -190,6 +190,18 @@ EOF
     "$ROOT/scripts/make-efi-image.sh" "$BUILD/chroot" "$GRUB_CFG" "$BUILD/moth-efi.img"
     mkdir -p "$BUILD/binary/boot/grub"
     install -m 0644 "$BUILD/moth-efi.img" "$BUILD/binary/boot/grub/efi.img"
+    # Debian's signed GRUB has the hard-coded prefix /EFI/debian and its
+    # embedded early config, when that prefix is not reachable, does
+    #   search --file --set=root /.disk/info ; set prefix=($root)/boot/grub
+    # and then sources $prefix/grub.cfg (or $cmdpath/grub.cfg). When the ISO
+    # is booted through El Torito (CD-ROM, OVMF -cdrom) the ESP image is not
+    # a filesystem GRUB can see, so the menu is also placed on the ISO9660
+    # root at all three paths the early config can pick. USB boots find it in
+    # the ESP (or here) as well.
+    mkdir -p "$BUILD/binary/EFI/debian" "$BUILD/binary/EFI/BOOT"
+    install -m 0644 "$GRUB_CFG" "$BUILD/binary/EFI/debian/grub.cfg"
+    install -m 0644 "$GRUB_CFG" "$BUILD/binary/EFI/BOOT/grub.cfg"
+    install -m 0644 "$GRUB_CFG" "$BUILD/binary/boot/grub/grub.cfg"
 
     MBR_TEMPLATE=""
     for t in /usr/lib/ISOLINUX/isohdpfx.bin \

@@ -134,7 +134,13 @@ UEFI firmware -> shim (shim-signed, signed by Microsoft UEFI CA)
   into the chroot, builds a 20 MiB FAT ESP image with
   `scripts/make-efi-image.sh` (`/EFI/BOOT/BOOTX64.EFI` = shim,
   `/EFI/BOOT/grubx64.efi` = signed GRUB, `/EFI/debian/grub.cfg` = GRUB menu;
-  the menu mirrors the isolinux Live / failsafe / serial entries) and repacks
+  the menu mirrors the isolinux Live / failsafe / serial entries. Because
+  Debian's signed GRUB resolves its `/EFI/debian` prefix against the device
+  it was loaded from, and an El Torito boot does not expose the ESP image as
+  a filesystem, the menu is also placed on the ISO9660 root at
+  `/EFI/debian/grub.cfg`, `/EFI/BOOT/grub.cfg` and `/boot/grub/grub.cfg`
+  (the last one is where GRUB's embedded early config falls back after
+  `search --file /.disk/info`). The build repacks
   the binary tree with xorriso as a hybrid ISO: isolinux for BIOS plus the ESP
   as an El Torito EFI image that is also listed as an MBR 0xEF / GPT
   partition, so both `-cdrom` and a `dd`'ed USB stick boot on UEFI. The build
