@@ -22,6 +22,8 @@ PROGRESS=""
 DESKTOP="deshell"
 DESKTOP_NAME="Openbox + deshell"
 DESKTOP_PACKAGES=""
+KB_VARIANT=""
+KB_OPTIONS=""
 
 while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -113,6 +115,96 @@ if [ "$UEFI" = 1 ]; then
     done
 fi
 
+# Layouts without Latin letters on the main keyboard. They are paired with
+# us as the first layout so a Latin password can always be typed; Alt+Shift
+# switches between the layouts. Keep this list in step with both the tty and
+# graphical installers, moth-language and Yami.
+layout_is_non_latin() {
+    case "$1" in
+        ru|ua|by|kz|bg|rs|gr|il|ara|ir|in|th|ge|am|jp|kr) return 0 ;;
+    esac
+    return 1
+}
+
+# Validate a layout list ("us" or "us,ru"), variant and XKB options; store
+# the normalized values in NORM_LAYOUT, NORM_VARIANT and NORM_OPTIONS.
+normalize_keyboard() {
+    local layout=$1 variant=${2:-} options=${3:-} item rest
+    layout=${layout//[[:space:]]/}
+    variant=${variant//[[:space:]]/}
+    options=${options//[[:space:]]/}
+    [ -n "$layout" ] || layout=us
+    case ",$layout," in
+        *,,*) die "Invalid keyboard layout: $layout" ;;
+    esac
+    case "$layout" in
+        *[!A-Za-z0-9_,-]*) die "Invalid keyboard layout: $layout" ;;
+    esac
+    rest=$layout
+    while :; do
+        item=${rest%%,*}
+        [ -f "/usr/share/X11/xkb/symbols/$item" ] ||
+            die "Keyboard layout not found: $item"
+        [ "$item" != "$rest" ] || break
+        rest=${rest#*,}
+    done
+    case "$variant" in
+        *[!A-Za-z0-9_,-]*) die "Invalid keyboard variant: $variant" ;;
+    esac
+    if [ -n "$options" ]; then
+        case ",$options," in
+            *,,*) die "Invalid keyboard options: $options" ;;
+        esac
+        options=${options#,}
+        options=${options%,}
+        case "$options" in
+            *[!A-Za-z0-9_:,-]*) die "Invalid keyboard options: $options" ;;
+        esac
+    fi
+    if [[ "$layout" != *,* ]] && layout_is_non_latin "$layout"; then
+        layout="us,$layout"
+        [ -z "$variant" ] || variant=",$variant"
+    fi
+    if [[ "$layout" == *,* ]]; then
+        case ",$options," in
+            *,grp:*) ;;
+            *,*) options="${options:+$options,}grp:alt_shift_toggle" ;;
+        esac
+    fi
+    NORM_LAYOUT=$layout
+    NORM_VARIANT=$variant
+    NORM_OPTIONS=$options
+}
+
+# Switch the running live console (and live X11 session, if this installer was
+# started from a terminal inside it) to the chosen layout. The tty installer
+# asks for the layout before the password, so the password is typed with the
+# same layout the installed system will use.
+apply_live_keyboard() {
+    local layout=$1 variant=$2 options=$3 model
+    local -a xkb_args=()
+    model=$(sed -n 's/^XKBMODEL="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' /etc/default/keyboard 2>/dev/null | tail -n1)
+    [ -n "$model" ] || model=pc105
+    if [ -w /etc/default/keyboard ] || { [ ! -e /etc/default/keyboard ] && [ -w /etc ]; }; then
+        cat > /etc/default/keyboard <<EOF
+XKBMODEL="$model"
+XKBLAYOUT="$layout"
+XKBVARIANT="$variant"
+XKBOPTIONS="$options"
+BACKSPACE="guess"
+EOF
+    fi
+    if [ -n "${DISPLAY:-}" ] && command -v setxkbmap >/dev/null 2>&1; then
+        xkb_args=(-layout "$layout")
+        [ -n "$variant" ] && xkb_args+=(-variant "$variant")
+        [ -n "$options" ] && xkb_args+=(-option "$options")
+        setxkbmap "${xkb_args[@]}" >/dev/null 2>&1 || true
+    fi
+    if command -v setupcon >/dev/null 2>&1; then
+        setupcon --force --keyboard-only >/dev/null 2>&1 || true
+    fi
+}
+
 # --- locate the live squashfs ---
 SQ=""
 for d in /run/live/rootfs/filesystem.squashfs /lib/live/mount/rootfs/filesystem.squashfs; do
@@ -168,17 +260,6 @@ while :; do
         break
     fi
     whiptail --title "$TITLE" --msgbox "Invalid hostname. Use letters, digits and hyphens." 10 60
-done
-
-while :; do
-    PASS1="$(whiptail --title "$TITLE" --passwordbox "New password for user 'user':" 10 60 3>&1 1>&2 2>&3)" || exit 0
-    if [ -z "$PASS1" ] || echo "$PASS1" | grep -q ':'; then
-        whiptail --title "$TITLE" --msgbox "Password must be non-empty and must not contain ':'." 10 60
-        continue
-    fi
-    PASS2="$(whiptail --title "$TITLE" --passwordbox "Repeat password:" 10 60 3>&1 1>&2 2>&3)" || exit 0
-    [ "$PASS1" = "$PASS2" ] && break
-    whiptail --title "$TITLE" --msgbox "Passwords do not match." 10 60
 done
 
 if whiptail --title "$TITLE" --yesno \
@@ -301,12 +382,28 @@ case "$LOCALE" in
     *)      LAYOUT_DEFAULT=us ;;
 esac
 LAYOUT="$(whiptail --title "$TITLE" --inputbox \
-    "Keyboard layout (XKB name).\n\nExamples: us, gb, de, fr, es, br, pt, ru, ara, il, jp, kr, cn, tw, in" \
-    14 70 "$LAYOUT_DEFAULT" 3>&1 1>&2 2>&3)" || exit 0
+    "Keyboard layout (XKB name).\n\nExamples: us, gb, de, fr, es, br, pt, ru, ara, il, jp, kr, cn, tw, in\n\nLayouts without Latin letters (ru, ar, jp, kr, ...) are paired with us (for example us,ru) so passwords can always be typed; Alt+Shift switches layouts. The live keyboard switches to this layout before the password prompt." \
+    18 70 "$LAYOUT_DEFAULT" 3>&1 1>&2 2>&3)" || exit 0
 LAYOUT="${LAYOUT// /}"
 case "$LAYOUT" in
-    ''|*[!A-Za-z0-9_-]*) die "Invalid keyboard layout: $LAYOUT" ;;
+    ''|*[!A-Za-z0-9_,-]*) die "Invalid keyboard layout: $LAYOUT" ;;
 esac
+normalize_keyboard "$LAYOUT" "" ""
+LAYOUT=$NORM_LAYOUT
+KB_VARIANT=$NORM_VARIANT
+KB_OPTIONS=$NORM_OPTIONS
+apply_live_keyboard "$LAYOUT" "$KB_VARIANT" "$KB_OPTIONS"
+
+while :; do
+    PASS1="$(whiptail --title "$TITLE" --passwordbox "New password for user 'user' (typed with the keyboard layout chosen above):" 10 60 3>&1 1>&2 2>&3)" || exit 0
+    if [ -z "$PASS1" ] || echo "$PASS1" | grep -q ':'; then
+        whiptail --title "$TITLE" --msgbox "Password must be non-empty and must not contain ':'." 10 60
+        continue
+    fi
+    PASS2="$(whiptail --title "$TITLE" --passwordbox "Repeat password:" 10 60 3>&1 1>&2 2>&3)" || exit 0
+    [ "$PASS1" = "$PASS2" ] && break
+    whiptail --title "$TITLE" --msgbox "Passwords do not match." 10 60
+done
 
 if whiptail --title "$TITLE" --yesno "Enable the SSH server on boot?" 10 60; then
     ENABLE_SSH=1
@@ -749,8 +846,12 @@ if [ -n "$ANSWERS" ]; then
         ''|*[!A-Za-z0-9_.@-]*) die "Invalid locale name: $LOCALE" ;;
     esac
     case "$LAYOUT" in
-        ''|*[!A-Za-z0-9_-]*) die "Invalid keyboard layout: $LAYOUT" ;;
+        ''|*[!A-Za-z0-9_,-]*) die "Invalid keyboard layout: $LAYOUT" ;;
     esac
+    normalize_keyboard "$LAYOUT" "" ""
+    LAYOUT=$NORM_LAYOUT
+    KB_VARIANT=$NORM_VARIANT
+    KB_OPTIONS=$NORM_OPTIONS
     if [ "$LUKS" = 1 ] && [ -z "$LUKS_PASS" ]; then
         die "The encryption passphrase must not be empty."
     fi
@@ -1020,8 +1121,8 @@ EOF
 cat > "$MNT/etc/default/keyboard" <<EOF
 XKBMODEL="pc105"
 XKBLAYOUT="$LAYOUT"
-XKBVARIANT=""
-XKBOPTIONS=""
+XKBVARIANT="$KB_VARIANT"
+XKBOPTIONS="$KB_OPTIONS"
 BACKSPACE="guess"
 EOF
 

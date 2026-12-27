@@ -87,7 +87,9 @@ class LanguagePage(Page):
             hint(
                 "MOTH OS includes every Debian locale. Choose the language used "
                 "by the desktop, console and applications, and the keyboard "
-                "layout for this machine."
+                "layout for this machine. Layouts without Latin letters "
+                "(ru, ar, jp, kr, ...) are paired with us (for example "
+                "us,ru); press Alt+Shift to switch layouts."
             )
         )
 
@@ -129,10 +131,12 @@ class LanguagePage(Page):
             self.locale.set_active(index)
 
         layouts = system.list_layouts()
+        current_layout = system.current_layout()
+        if current_layout and current_layout not in layouts:
+            layouts.insert(0, current_layout)
         self.layout.remove_all()
         for name in layouts:
             self.layout.append_text(name)
-        current_layout = system.current_layout()
         index = 0
         for i, name in enumerate(layouts):
             if name == current_layout:
@@ -154,12 +158,15 @@ class LanguagePage(Page):
         if code != 0:
             set_message(self.status, err or "Could not change the language.", True)
             return
-        system.run(["setxkbmap", "-layout", layout], timeout=5)
-        set_message(
-            self.status,
-            f"Set to {locale} with the {layout} keyboard. "
-            "Log out and back in to use the new language.",
-        )
+        # moth-language runs as root through pkexec; apply the saved layout
+        # here as the logged-in user so DISPLAY/XAUTHORITY or SWAYSOCK work.
+        system.apply_keyboard_runtime()
+        applied = system.current_layout()
+        message = f"Set to {locale} with the {applied} keyboard."
+        if "," in applied:
+            message += " Press Alt+Shift to switch layouts."
+        message += " Log out and back in to use the new language."
+        set_message(self.status, message)
 
 
 # --------------------------------------------------------------------------

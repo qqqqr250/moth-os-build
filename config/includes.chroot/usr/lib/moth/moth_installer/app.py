@@ -125,6 +125,46 @@ def default_layout(locale: str) -> str:
     return "us"
 
 
+# Layouts without Latin letters on the main keyboard. They are paired with
+# us as the first layout so a Latin password can always be typed; Alt+Shift
+# switches between layouts. Keep this list in step with install-to-disk,
+# moth-language and Yami.
+NON_LATIN_LAYOUTS = {
+    "ru", "ua", "by", "kz", "bg", "rs", "gr", "il", "ara", "ir", "in",
+    "th", "ge", "am", "jp", "kr",
+}
+
+
+def normalize_keyboard(
+    layout: str, variant: str = "", options: str = ""
+) -> tuple[str, str, str]:
+    """Validate and normalize a layout list like install-to-disk does."""
+    layout = "".join(layout.split()) or "us"
+    variant = "".join(variant.split())
+    options = "".join(options.split())
+    parts = layout.split(",")
+    if any(not re.match(r"^[A-Za-z0-9_-]+$", part) for part in parts):
+        raise ValueError(f"invalid keyboard layout: {layout}")
+    if variant and any(
+        not re.match(r"^[A-Za-z0-9_-]+$", part)
+        for part in variant.split(",")
+        if part
+    ):
+        raise ValueError(f"invalid keyboard variant: {variant}")
+    if options and not re.match(r"^[A-Za-z0-9_:,-]+$", options):
+        raise ValueError(f"invalid keyboard options: {options}")
+    if len(parts) == 1 and layout in NON_LATIN_LAYOUTS:
+        layout = f"us,{layout}"
+        if variant:
+            variant = f",{variant}"
+    if "," in layout:
+        opts = [item for item in options.split(",") if item]
+        if not any(item.startswith("grp:") for item in opts):
+            opts.append("grp:alt_shift_toggle")
+        options = ",".join(opts)
+    return layout, variant, options
+
+
 def _run(argv: list[str]) -> str:
     try:
         return subprocess.run(
@@ -343,30 +383,46 @@ class InstallerWindow(Gtk.ApplicationWindow):
         self._grid_label(grid, 0, "Computer name")
         grid.attach(self.hostname_entry, 1, 0, 1, 1)
 
-        self.password_entry = Gtk.Entry(visibility=False)
-        self.password_entry.set_input_purpose(Gtk.InputPurpose.PASSWORD)
-        self.password_entry.set_hexpand(True)
-        self._grid_label(grid, 1, "Password for user")
-        grid.attach(self.password_entry, 1, 1, 1, 1)
-
-        self.password2_entry = Gtk.Entry(visibility=False)
-        self.password2_entry.set_input_purpose(Gtk.InputPurpose.PASSWORD)
-        self.password2_entry.set_hexpand(True)
-        self._grid_label(grid, 2, "Repeat password")
-        grid.attach(self.password2_entry, 1, 2, 1, 1)
-
+        # Language and keyboard come before the password: the chosen layout is
+        # applied to this live session immediately, so the password is typed
+        # with the same layout the installed system will use.
         self.locale_combo = Gtk.ComboBoxText()
         for locale, label in LOCALES:
             self.locale_combo.append(locale, label)
         self.locale_combo.set_active_id("en_US.UTF-8")
-        self.locale_combo.connect("changed", self._on_locale_changed)
-        self._grid_label(grid, 3, "Language")
-        grid.attach(self.locale_combo, 1, 3, 1, 1)
+        self._grid_label(grid, 1, "Language")
+        grid.attach(self.locale_combo, 1, 1, 1, 1)
 
         self.layout_entry = Gtk.Entry(text="us")
         self.layout_entry.set_hexpand(True)
-        self._grid_label(grid, 4, "Keyboard layout")
-        grid.attach(self.layout_entry, 1, 4, 1, 1)
+        self._grid_label(grid, 2, "Keyboard layout")
+        grid.attach(self.layout_entry, 1, 2, 1, 1)
+        self.locale_combo.connect("changed", self._on_locale_changed)
+        self.layout_entry.connect("focus-out-event", self._on_layout_focus_out)
+        self.layout_entry.connect("activate", self._on_layout_activate)
+
+        keyboard_hint = Gtk.Label(
+            label="Applied to this live session right away. Non-Latin "
+                  "layouts are paired with us (for example us,ru); press "
+                  "Alt+Shift to switch layouts.",
+        )
+        keyboard_hint.set_xalign(0)
+        keyboard_hint.set_line_wrap(True)
+        keyboard_hint.set_max_width_chars(52)
+        keyboard_hint.get_style_context().add_class("dim")
+        grid.attach(keyboard_hint, 1, 3, 1, 1)
+
+        self.password_entry = Gtk.Entry(visibility=False)
+        self.password_entry.set_input_purpose(Gtk.InputPurpose.PASSWORD)
+        self.password_entry.set_hexpand(True)
+        self._grid_label(grid, 4, "Password for user")
+        grid.attach(self.password_entry, 1, 4, 1, 1)
+
+        self.password2_entry = Gtk.Entry(visibility=False)
+        self.password2_entry.set_input_purpose(Gtk.InputPurpose.PASSWORD)
+        self.password2_entry.set_hexpand(True)
+        self._grid_label(grid, 5, "Repeat password")
+        grid.attach(self.password2_entry, 1, 5, 1, 1)
 
         self.desktop_combo = Gtk.ComboBoxText()
         for desktop, name, note in DESKTOPS:
@@ -374,8 +430,8 @@ class InstallerWindow(Gtk.ApplicationWindow):
                 continue
             self.desktop_combo.append(desktop, f"{name} ({note})")
         self.desktop_combo.set_active_id("deshell")
-        self._grid_label(grid, 5, "Desktop environment")
-        grid.attach(self.desktop_combo, 1, 5, 1, 1)
+        self._grid_label(grid, 6, "Desktop environment")
+        grid.attach(self.desktop_combo, 1, 6, 1, 1)
 
         desktop_hint = Gtk.Label(
             label="Openbox + deshell is on this medium. The other desktops "
@@ -387,7 +443,7 @@ class InstallerWindow(Gtk.ApplicationWindow):
         desktop_hint.set_line_wrap(True)
         desktop_hint.set_max_width_chars(52)
         desktop_hint.get_style_context().add_class("dim")
-        grid.attach(desktop_hint, 1, 6, 1, 1)
+        grid.attach(desktop_hint, 1, 7, 1, 1)
         box.pack_start(grid, False, False, 0)
 
         options = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
@@ -591,6 +647,73 @@ class InstallerWindow(Gtk.ApplicationWindow):
     def _on_locale_changed(self, combo: Gtk.ComboBoxText) -> None:
         locale = combo.get_active_id() or "en_US.UTF-8"
         self.layout_entry.set_text(default_layout(locale))
+        self._apply_live_keyboard()
+
+    def _on_layout_activate(self, _entry: Gtk.Entry) -> None:
+        self._apply_live_keyboard()
+
+    def _on_layout_focus_out(self, _entry: Gtk.Entry, _event) -> bool:
+        self._apply_live_keyboard()
+        return False
+
+    def _apply_live_keyboard(self) -> None:
+        """Apply the selected layout to the live X11 or sway session now.
+
+        The password is typed right after choosing the layout, so the live
+        keyboard has to match the installed system before _start_install.
+        """
+        if not hasattr(self, "layout_entry"):
+            return
+        try:
+            layout, variant, options = normalize_keyboard(
+                self.layout_entry.get_text())
+        except ValueError:
+            return
+        env = os.environ
+        if env.get("DISPLAY") and not env.get("WAYLAND_DISPLAY"):
+            key = ("x11", layout, variant, options)
+            if key == getattr(self, "_live_keyboard", None):
+                return
+            args = ["setxkbmap", "-layout", layout]
+            if variant:
+                args += ["-variant", variant]
+            if options:
+                args += ["-option", options]
+            try:
+                code = subprocess.run(
+                    args, stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL, check=False, timeout=5,
+                ).returncode
+            except (OSError, subprocess.SubprocessError):
+                return
+        elif env.get("SWAYSOCK"):
+            key = ("sway", layout, variant, options)
+            if key == getattr(self, "_live_keyboard", None):
+                return
+            code = 0
+            for prop, value in (
+                ("xkb_layout", layout),
+                ("xkb_variant", variant),
+                ("xkb_options", options),
+            ):
+                try:
+                    # sway splits commands on an unquoted comma, so quote
+                    # every value (including an empty variant/options)
+                    rc = subprocess.run(
+                        ["swaymsg", "input", "type:keyboard", prop,
+                         f'"{value}"'],
+                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                        check=False, timeout=5,
+                    ).returncode
+                except (OSError, subprocess.SubprocessError):
+                    rc = 1
+                if rc != 0:
+                    code = rc
+                    break
+        else:
+            return
+        if code == 0:
+            self._live_keyboard = key
 
     def _on_luks_toggled(self, switch: Gtk.Switch, state: bool) -> bool:
         self.luks_revealer.set_reveal_child(state)
@@ -691,8 +814,10 @@ class InstallerWindow(Gtk.ApplicationWindow):
         elif password != self.password2_entry.get_text():
             errors.append("The passwords do not match.")
         layout = self.layout_entry.get_text().strip()
-        if not re.match(r"^[A-Za-z0-9_-]+$", layout):
-            errors.append("Enter a keyboard layout such as us, gb or de.")
+        try:
+            normalize_keyboard(layout)
+        except ValueError:
+            errors.append("Enter a keyboard layout such as us, gb, de or ru.")
         desktop = self.desktop_combo.get_active_id() or "deshell"
         if desktop not in DESKTOP_NAMES:
             errors.append("Choose a desktop environment.")
@@ -716,13 +841,20 @@ class InstallerWindow(Gtk.ApplicationWindow):
         locale = self.locale_combo.get_active_id() or "en_US.UTF-8"
         desktop = self.desktop_combo.get_active_id() or "deshell"
         manual_start = "sway" if desktop == "yami" else "startx"
+        keyboard = self.layout_entry.get_text().strip()
+        try:
+            keyboard = normalize_keyboard(keyboard)[0]
+        except ValueError:
+            pass
+        if "," in keyboard:
+            keyboard += " (Alt+Shift switches)"
         rows = [
             ("Disk", self.selected_disk or ""),
             ("Firmware", "UEFI (Secure Boot)" if os.path.isdir("/sys/firmware/efi")
              else "BIOS (legacy)"),
             ("Computer name", self.hostname_entry.get_text().strip()),
             ("Language", locale),
-            ("Keyboard", self.layout_entry.get_text().strip()),
+            ("Keyboard", keyboard),
             ("Desktop", desktop_name(desktop)),
             ("Start desktop", "automatically at boot"
              if self.autologin_switch.get_active()
@@ -773,8 +905,12 @@ class InstallerWindow(Gtk.ApplicationWindow):
                     f"AUTOLOGIN={1 if self.autologin_switch.get_active() else 0}\n")
                 handle.write(
                     f"LOCALE={self.locale_combo.get_active_id()}\n")
-                handle.write(
-                    f"LAYOUT={self.layout_entry.get_text().strip()}\n")
+                layout = self.layout_entry.get_text().strip()
+                try:
+                    layout = normalize_keyboard(layout)[0]
+                except ValueError:
+                    pass
+                handle.write(f"LAYOUT={layout}\n")
                 desktop = self.desktop_combo.get_active_id() or "deshell"
                 handle.write(f"DESKTOP={desktop}\n")
                 handle.write(

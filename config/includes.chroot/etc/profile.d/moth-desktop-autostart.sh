@@ -14,6 +14,24 @@ if [ -d "$HOME/.local/bin" ]; then
     esac
 fi
 
+# Sway and other wlroots compositors read the keyboard layout from
+# XKB_DEFAULT_* in the environment. Take it from /etc/default/keyboard (the
+# same file the console and X11 sessions use) so manual logins and Yami use
+# the layout chosen at install time or with moth-language.
+if [ -r /etc/default/keyboard ]; then
+    XKB_DEFAULT_LAYOUT="$(sed -n 's/^XKBLAYOUT="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' /etc/default/keyboard 2>/dev/null | tail -n1)"
+    [ -n "$XKB_DEFAULT_LAYOUT" ] || XKB_DEFAULT_LAYOUT=us
+    export XKB_DEFAULT_LAYOUT
+    XKB_DEFAULT_VARIANT="$(sed -n 's/^XKBVARIANT="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' /etc/default/keyboard 2>/dev/null | tail -n1)"
+    export XKB_DEFAULT_VARIANT
+    XKB_DEFAULT_OPTIONS="$(sed -n 's/^XKBOPTIONS="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' /etc/default/keyboard 2>/dev/null | tail -n1)"
+    export XKB_DEFAULT_OPTIONS
+    XKB_DEFAULT_MODEL="$(sed -n 's/^XKBMODEL="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' /etc/default/keyboard 2>/dev/null | tail -n1)"
+    if [ -n "$XKB_DEFAULT_MODEL" ]; then
+        export XKB_DEFAULT_MODEL
+    fi
+fi
+
 MOTH_DESKTOP=deshell
 if [ -r /etc/moth/desktop ]; then
     MOTH_DESKTOP="$(sed -n 's/^DESKTOP=//p' /etc/moth/desktop 2>/dev/null | head -n1)"

@@ -134,15 +134,63 @@ def current_locale() -> str:
     return os.environ.get("LANG", "en_US.UTF-8")
 
 
-def current_layout() -> str:
+def keyboard_setting() -> dict[str, str]:
+    """Read the layout, variant, options and model from /etc/default/keyboard."""
+    data = {"layout": "us", "variant": "", "options": "", "model": "pc105"}
+    keys = {
+        "XKBLAYOUT": "layout", "XKBVARIANT": "variant",
+        "XKBOPTIONS": "options", "XKBMODEL": "model",
+    }
     try:
         for line in KEYBOARD_FILE.read_text().splitlines():
-            m = re.match(r'XKBLAYOUT="?([^"]*)"?$', line.strip())
-            if m:
-                return m.group(1)
+            m = re.match(r'^(XKB[A-Z]+)="?([^"]*)"?$', line.strip())
+            if m and m.group(1) in keys:
+                value = m.group(2)
+                if m.group(1) == "XKBLAYOUT" and not value:
+                    value = "us"
+                data[keys[m.group(1)]] = value
     except OSError:
         pass
-    return "us"
+    return data
+
+
+def current_layout() -> str:
+    return keyboard_setting()["layout"]
+
+
+def apply_keyboard_runtime() -> bool:
+    """Apply /etc/default/keyboard to the running X11 or sway session.
+
+    Called by the settings window as the logged-in user after moth-language
+    (which runs as root through pkexec and so may lack the session's DISPLAY
+    or SWAYSOCK) has written the files.
+    """
+    kb = keyboard_setting()
+    layout, variant, options = kb["layout"], kb["variant"], kb["options"]
+    if os.environ.get("DISPLAY") and not os.environ.get("WAYLAND_DISPLAY"):
+        args = ["setxkbmap", "-layout", layout]
+        if variant:
+            args += ["-variant", variant]
+        if options:
+            args += ["-option", options]
+        code, _out, _err = run(args, timeout=5)
+        return code == 0
+    if os.environ.get("SWAYSOCK"):
+        ok = True
+        for prop, value in (
+            ("xkb_layout", layout),
+            ("xkb_variant", variant),
+            ("xkb_options", options),
+        ):
+            # sway splits commands on an unquoted comma; quote the value
+            # (including an empty variant/options) to keep it one argument
+            code, _out, _err = run(
+                ["swaymsg", "input", "type:keyboard", prop, f'"{value}"'],
+                timeout=5,
+            )
+            ok = ok and code == 0
+        return ok
+    return False
 
 
 def list_locales() -> list[str]:

@@ -12,6 +12,10 @@ export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 TITLE="MOTH OS language"
 LOCALE_FILE=/etc/default/locale
 KEYBOARD_FILE=/etc/default/keyboard
+# Layouts without Latin letters on the main keyboard. They are paired with
+# us as the first layout so a Latin password can always be typed; Alt+Shift
+# switches between the layouts. Keep this list in step with Yami.
+NON_LATIN_LAYOUTS=" ru ua by kz bg rs gr il ara ir in th ge am jp kr "
 
 if [ "$(id -u)" -ne 0 ]; then
     case "${1:-}" in
@@ -87,6 +91,71 @@ layout_exists() {
     [ -f "/usr/share/X11/xkb/symbols/$layout" ]
 }
 
+is_non_latin_layout() {
+    case "$NON_LATIN_LAYOUTS" in
+        *" $1 "*) return 0 ;;
+    esac
+    return 1
+}
+
+# Validate a layout list ("us" or "us,ru"), a variant and XKB options, and
+# store the normalized values in NORM_LAYOUT, NORM_VARIANT and NORM_OPTIONS.
+# A lone non-Latin layout becomes "us,<layout>"; multi-layout setups get
+# grp:alt_shift_toggle when no other grp: option was chosen.
+normalize_keyboard() {
+    local layout variant options item rest
+    layout=$(printf '%s' "${1:-us}" | tr -d '[:space:]')
+    variant=$(printf '%s' "${2:-}" | tr -d '[:space:]')
+    options=$(printf '%s' "${3:-}" | tr -d '[:space:]')
+    [ -n "$layout" ] || layout=us
+
+    case ",$layout," in
+        *,,*) die "invalid keyboard layout: $layout" ;;
+    esac
+    case "$layout" in
+        *[!A-Za-z0-9_,-]*) die "invalid keyboard layout: $layout" ;;
+    esac
+    rest=$layout
+    while :; do
+        item=${rest%%,*}
+        layout_exists "$item" ||
+            die "keyboard layout $item not found; see moth-language --list"
+        [ "$item" != "$rest" ] || break
+        rest=${rest#*,}
+    done
+
+    case "$variant" in
+        *[!A-Za-z0-9_,-]*) die "invalid keyboard variant: $variant" ;;
+    esac
+    if [ -n "$options" ]; then
+        case ",$options," in
+            *,,*) die "invalid keyboard options: $options" ;;
+        esac
+        options=${options#,}
+        options=${options%,}
+        case "$options" in
+            *[!A-Za-z0-9_:,-]*) die "invalid keyboard options: $options" ;;
+        esac
+    fi
+
+    if [ "${layout#*,}" = "$layout" ] && is_non_latin_layout "$layout"; then
+        layout="us,$layout"
+        [ -z "$variant" ] || variant=",$variant"
+    fi
+
+    case "$layout" in
+        *,*)
+            case ",$options," in
+                *,grp:*) ;;
+                *,*) options="${options:+$options,}grp:alt_shift_toggle" ;;
+            esac
+            ;;
+    esac
+    NORM_LAYOUT=$layout
+    NORM_VARIANT=$variant
+    NORM_OPTIONS=$options
+}
+
 # A sensible starting layout for the selected language.  The user can always
 # override it, but most people want their country's usual keyboard.
 guess_layout() {
@@ -151,14 +220,59 @@ guess_layout() {
     esac
 }
 
+# Apply the layout to a running graphical session, if this helper is called
+# from one: X11 (setxkbmap) or Yami/sway (swaymsg). The console and the next
+# login are handled by setupcon and /etc/default/keyboard.
+apply_runtime() {
+    local layout=$1 variant=$2 options=$3
+    local sock uid
+    local -a args=() socks=()
+    if [ -n "${DISPLAY:-}" ] && command -v setxkbmap >/dev/null 2>&1; then
+        args=(-layout "$layout")
+        [ -n "$variant" ] && args+=(-variant "$variant")
+        [ -n "$options" ] && args+=(-option "$options")
+        setxkbmap "${args[@]}" >/dev/null 2>&1 || true
+    fi
+
+    # sudo and pkexec drop the user's SWAYSOCK; look for the graphical user's
+    # sway IPC socket as well.
+    if [ -n "${SWAYSOCK:-}" ] && [ -S "${SWAYSOCK:-}" ]; then
+        socks+=("$SWAYSOCK")
+    fi
+    for uid in "${SUDO_UID:-}" "${PKEXEC_UID:-}"; do
+        [ -n "$uid" ] || continue
+        for sock in /run/user/"$uid"/sway-ipc.*.sock; do
+            [ -S "$sock" ] && socks+=("$sock")
+        done
+    done
+    if [ "${#socks[@]}" -gt 0 ] && command -v swaymsg >/dev/null 2>&1; then
+        sock=$(ls -t "${socks[@]}" 2>/dev/null | head -n1 || true)
+        [ -n "$sock" ] || sock=${socks[0]}
+        if [ -n "$sock" ]; then
+            # values are validated above; sway splits commands on an
+            # unquoted comma, so quote each value (including empty ones)
+            swaymsg -s "$sock" input type:keyboard xkb_layout "\"$layout\"" \
+                >/dev/null 2>&1 || true
+            swaymsg -s "$sock" input type:keyboard xkb_variant "\"$variant\"" \
+                >/dev/null 2>&1 || true
+            swaymsg -s "$sock" input type:keyboard xkb_options "\"$options\"" \
+                >/dev/null 2>&1 || true
+        fi
+    fi
+}
+
 apply_settings() {
-    local loc=$1 layout=$2 variant=${3:-}
-    local model options
+    local loc=$1 raw_layout=$2 raw_variant=${3:-}
+    local model options layout variant
     model=$(sed -n 's/^XKBMODEL="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' \
         "$KEYBOARD_FILE" 2>/dev/null | tail -n1)
     options=$(sed -n 's/^XKBOPTIONS="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' \
         "$KEYBOARD_FILE" 2>/dev/null | tail -n1)
     [ -n "$model" ] || model=pc105
+    normalize_keyboard "$raw_layout" "$raw_variant" "$options"
+    layout=$NORM_LAYOUT
+    variant=$NORM_VARIANT
+    options=$NORM_OPTIONS
 
     cat > "$LOCALE_FILE" <<EOF
 LANG=$loc
@@ -172,19 +286,12 @@ XKBOPTIONS="$options"
 BACKSPACE="guess"
 EOF
 
-    # Console font/keymap for the next login, and the keyboard immediately
-    # when this runs inside a graphical session.
+    # Console keymap for the next login/tty, and the running graphical
+    # session immediately when this helper is called from one.
     if command -v setupcon >/dev/null 2>&1; then
-        setupcon --force >/dev/null 2>&1 || true
+        setupcon --force --keyboard-only >/dev/null 2>&1 || true
     fi
-    if [ -n "${DISPLAY:-}" ] && command -v setxkbmap >/dev/null 2>&1; then
-        if [ -n "$variant" ]; then
-            setxkbmap -layout "$layout" -variant "$variant" \
-                >/dev/null 2>&1 || true
-        else
-            setxkbmap -layout "$layout" >/dev/null 2>&1 || true
-        fi
-    fi
+    apply_runtime "$layout" "$variant" "$options"
 }
 
 usage() {
@@ -201,11 +308,16 @@ be typed).  With arguments, set them directly, for example:
   sudo moth-language zh_CN.UTF-8 cn
   sudo moth-language ru_RU.UTF-8 ru
   sudo moth-language en_US.UTF-8 us intl
+  sudo moth-language en_US.UTF-8 us,ru
 
 The locale packages contain every Debian locale, so any name from
 `moth-language --list` works.  Layouts are XKB names; `--list` shows the
-available ones.  Log out and log in again (or reboot) to apply the locale to
-the desktop and console.
+available ones.  Layouts without Latin letters (ru, ar, jp, kr, ...) are
+paired with us as the first layout (`us,ru`), and multi-layout setups use
+Alt+Shift to switch, so passwords can always be typed in Latin.  Log out and
+log in again (or reboot) to apply the locale and console keymap to the
+desktop and console; a running X11 or Yami/sway session applies the layout
+immediately.
 EOF
 }
 
@@ -260,22 +372,19 @@ interactive() {
         die "locale $loc is not installed; see moth-language --list"
 
     layout=$(whiptail --title "$TITLE" --inputbox \
-        "Keyboard layout (XKB name).\n\nExamples: us, gb, de, fr, es, br, pt, ru, ara, il, jp, kr, cn, tw, in\n\nA matching layout was suggested for this language." \
-        16 78 "$(guess_layout "$loc")" 3>&1 1>&2 2>&3) || exit 0
-    layout=${layout// /}
-    layout_exists "$layout" ||
-        die "keyboard layout $layout not found; see moth-language --list"
-
+        "Keyboard layout (XKB name).\n\nExamples: us, gb, de, fr, es, br, pt, ru, ara, il, jp, kr, cn, tw, in\n\nA matching layout was suggested for this language. Layouts without Latin letters (ru, ar, jp, kr, ...) are paired with us (for example us,ru) so passwords can always be typed; Alt+Shift switches layouts." \
+        18 78 "$(guess_layout "$loc")" 3>&1 1>&2 2>&3) || exit 0
     variant=$(whiptail --title "$TITLE" --inputbox \
         "Keyboard variant (optional; leave empty for none).\n\nExample: intl for us, nodeadkeys for de." \
         12 78 "" 3>&1 1>&2 2>&3) || exit 0
     variant=${variant// /}
 
     apply_settings "$loc" "$layout" "$variant"
+    layout=$(get_current_layout)
 
     whiptail --title "$TITLE" --msgbox \
-        "Language: $loc\nKeyboard: $layout${variant:+ ($variant)}\n\nThe current terminal keeps its old language. Log out and log in again, or reboot, so the desktop and console use the new locale.\n\nIBus input methods start with the graphical session; choose engines in IBus Preferences." \
-        14 78 || true
+        "Language: $loc\nKeyboard: $layout${variant:+ ($variant)}\n\nThe current terminal keeps its old language. Log out and log in again, or reboot, so the desktop and console use the new locale. The keyboard layout applies immediately in a running X11 or Yami/sway session; layouts without Latin letters include us first and Alt+Shift switches layouts.\n\nIBus input methods start with the graphical session; choose engines in IBus Preferences." \
+        16 78 || true
 }
 
 case "${1:-}" in
@@ -305,11 +414,9 @@ esac
 loc=$(normalize_locale "$1")
 locale_exists "$loc" ||
     die "locale $loc is not installed; see moth-language --list"
-layout=${2:-$(guess_layout "$loc")}
-layout_exists "$layout" ||
-    die "keyboard layout $layout not found; see moth-language --list"
 variant=${3:-}
-apply_settings "$loc" "$layout" "$variant"
+apply_settings "$loc" "${2:-$(guess_layout "$loc")}" "$variant"
+layout=$(get_current_layout)
 
 cat <<EOF
 Language: $loc
@@ -317,7 +424,8 @@ Keyboard: $layout${variant:+ ($variant)}
 
 The current terminal keeps its old language. Log out and log in again (or
 reboot) so the desktop and console use the new locale. The keyboard layout is
-applied immediately inside a running X session.
+applied immediately inside a running X11 or Yami/sway session; layouts without
+Latin letters include us first (us,ru) and Alt+Shift switches layouts.
 
 IBus input methods start with the graphical session. Add or switch engines in
 IBus Preferences (ibus-setup).

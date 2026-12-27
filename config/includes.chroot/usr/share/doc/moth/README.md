@@ -142,11 +142,18 @@ moth-language --list               # every locale and XKB layout
 moth-language --current
 ```
 
-The installer asks for the language and keyboard too. Log out and log in again
-(or reboot) after changing the locale; the keyboard layout applies immediately
-inside a running X session. PCManFM, Openbox and the other GTK applications use
-the translation shipped with their packages. Use `ibus-setup` to choose input
-engines; Helium's own interface remains English.
+The installer asks for the language and keyboard before the user password,
+switches the live session to the chosen layout first, and writes the same
+settings to the installed system, so the password is typed with the layout
+the installed system uses. Layouts without Latin letters (`ru`, `ar`, `jp`,
+`kr`, and others) are paired with `us` as the first layout (`us,ru`) and
+Alt+Shift switches between them, so a Latin password can always be typed. The
+console, the X11 desktop and Yami (sway) all use `/etc/default/keyboard`. Log
+out and log in again (or reboot) after changing the locale or console keymap;
+the keyboard layout applies immediately inside a running X11 or Yami/sway
+session. PCManFM, Openbox and the other GTK applications use the translation
+shipped with their packages. Use `ibus-setup` to choose input engines;
+Helium's own interface remains English.
 
 ## Settings
 
