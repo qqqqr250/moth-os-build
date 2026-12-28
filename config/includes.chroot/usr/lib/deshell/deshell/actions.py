@@ -67,7 +67,9 @@ def confirm(
 class DesktopActions:
     def __init__(self, cfg, parent=None) -> None:
         self.cfg = cfg
-        # Either a Gtk.Window or a callable returning the dialog parent.
+        # Optional Gtk.Window (or callable returning one) for dialog parents.
+        # The desktop window is DESKTOP type, so dialogs use no parent by
+        # default and let the window manager place them normally.
         self.parent = parent
         self.power = PowerManager()
         self.osd = None  # set by the shell

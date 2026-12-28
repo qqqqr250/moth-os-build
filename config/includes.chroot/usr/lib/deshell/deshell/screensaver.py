@@ -63,6 +63,7 @@ class ScreenSaverService:
         self._inhibitors: dict[int, tuple[str, str]] = {}
         self._next_cookie = 1
         self._owner_id = 0
+        self._owner_subs: dict[str, int] = {}
 
     def start(self) -> None:
         self._owner_id = Gio.bus_own_name(
@@ -75,6 +76,13 @@ class ScreenSaverService:
         )
 
     def stop(self) -> None:
+        if self._conn is not None:
+            for sub in self._owner_subs.values():
+                try:
+                    self._conn.signal_unsubscribe(sub)
+                except Exception:
+                    pass
+        self._owner_subs.clear()
         if self._owner_id:
             try:
                 Gio.bus_unown_name(self._owner_id)
@@ -106,6 +114,29 @@ class ScreenSaverService:
     def inhibited(self) -> bool:
         return bool(self._inhibitors)
 
+    def _on_owner_changed(self, _conn, _sender, _path, _iface, _signal, params) -> None:
+        try:
+            name, _old, new = params.unpack()
+        except Exception:
+            return
+        if new:
+            return
+        stale = [c for c, (owner, _reason) in self._inhibitors.items() if owner == name]
+        for cookie in stale:
+            self._inhibitors.pop(cookie, None)
+        if stale:
+            log.info(
+                "screensaver: released %d inhibitor(s) of vanished client %s",
+                len(stale),
+                name,
+            )
+        sub = self._owner_subs.pop(name, None)
+        if sub is not None and self._conn is not None:
+            try:
+                self._conn.signal_unsubscribe(sub)
+            except Exception:
+                pass
+
     def _on_call(
         self,
         connection,
@@ -128,10 +159,27 @@ class ScreenSaverService:
                 app_name, reason = parameters.unpack()
                 cookie = self._next_cookie
                 self._next_cookie += 1
-                self._inhibitors[cookie] = (sender or "", f"{app_name}: {reason}")
+                sender_name = sender or ""
+                self._inhibitors[cookie] = (sender_name, f"{app_name}: {reason}")
                 log.info(
                     "screensaver: idle lock inhibited by %s (%s)", app_name, reason
                 )
+                # Drop the inhibitor if the client disappears without UnInhibit.
+                if sender_name and sender_name not in self._owner_subs:
+                    try:
+                        sub = connection.signal_subscribe(
+                            "org.freedesktop.DBus",
+                            "org.freedesktop.DBus",
+                            "NameOwnerChanged",
+                            "/org/freedesktop/DBus",
+                            sender_name,
+                            Gio.DBusSignalFlags.NONE,
+                            self._on_owner_changed,
+                            None,
+                        )
+                        self._owner_subs[sender_name] = sub
+                    except Exception:
+                        log.debug("screensaver: cannot watch %s", sender_name)
                 invocation.return_value(GLib.Variant("(u)", (cookie,)))
             elif method_name == "UnInhibit":
                 (cookie,) = parameters.unpack()

@@ -99,7 +99,8 @@ the window manager: window frames, Alt+Tab, workspaces):
   to `~/Pictures` with an on-screen confirmation), the volume keys
   (`XF86AudioRaiseVolume`, `XF86AudioLowerVolume`, `XF86AudioMute`) with a
   volume OSD, and the brightness keys (`XF86MonBrightnessUp/Down`) with a
-  brightness OSD. Every binding can be changed or disabled in `[hotkeys]` in
+  brightness OSD. Every binding can be changed or disabled in `[hotkeys]`
+  (the launcher shortcut lives in `[launcher] hotkey`) in
   `~/.config/deshell/config.toml`.
 - **Autostart** — XDG autostart applications from `/etc/xdg/autostart` and
   `~/.config/autostart` are started with the session (`Hidden`, `OnlyShowIn`,

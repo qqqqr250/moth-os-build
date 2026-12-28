@@ -385,7 +385,7 @@ CSS_TEMPLATE = """\
 }}
 
 .lock-surface {{
-    background-image: linear-gradient(180deg, #151821 0%, #07080c 100%);
+    background-image: linear-gradient(to bottom, #151821, #07080c);
 }}
 
 .lock-card {{

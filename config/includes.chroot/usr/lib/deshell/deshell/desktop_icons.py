@@ -338,10 +338,9 @@ class DesktopIcons(Gtk.Fixed):
             content_type = info.get_content_type() or content_type
         except Exception:
             pass
-        parent = self.window
         try:
             dialog = Gtk.AppChooserDialog.new_for_content(
-                parent,
+                None,
                 Gtk.DialogFlags.MODAL | Gtk.DialogFlags.DESTROY_WITH_PARENT,
                 gfile,
                 content_type,
@@ -362,7 +361,7 @@ class DesktopIcons(Gtk.Fixed):
     def _rename(self, item: DesktopItem) -> None:
         dialog = Gtk.Dialog(
             title="Rename",
-            transient_for=self.window,
+            transient_for=None,
             modal=True,
         )
         dialog.add_buttons("Cancel", Gtk.ResponseType.CANCEL, "Rename", Gtk.ResponseType.OK)
@@ -424,7 +423,7 @@ class DesktopIcons(Gtk.Fixed):
 
         dialog = Gtk.Dialog(
             title=f"{item.name} — Properties",
-            transient_for=self.window,
+            transient_for=None,
             modal=True,
         )
         dialog.add_button("Close", Gtk.ResponseType.CLOSE)
@@ -450,7 +449,7 @@ class DesktopIcons(Gtk.Fixed):
 
     def _error(self, title: str, detail: str) -> None:
         dialog = Gtk.MessageDialog(
-            transient_for=self.window,
+            transient_for=None,
             modal=True,
             message_type=Gtk.MessageType.ERROR,
             buttons=Gtk.ButtonsType.CLOSE,

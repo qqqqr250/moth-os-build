@@ -127,7 +127,7 @@ class Shell:
             self.lock_screen = LockScreen(cfg.lock, on_unlock=self._on_unlocked)
             self.panel.on_lock = self.lock
 
-            self.actions = DesktopActions(cfg, parent=self._dialog_parent)
+            self.actions = DesktopActions(cfg)
             self.actions.osd = self.osd
             self.actions.on_lock = self.lock
             self.actions.on_launcher = self.launcher.toggle
@@ -177,21 +177,44 @@ class Shell:
     def _hotkey_bindings(self) -> list[tuple[str, str, object]]:
         hk = self.cfg.hotkeys
         actions = self.actions
+
+        def unlocked(callback):
+            """Ignore session shortcuts while the lock screen is up."""
+
+            def run():
+                if self.lock_screen is not None and self.lock_screen.is_active:
+                    return
+                callback()
+
+            return run
+
         bindings = [
-            ("launcher", self.cfg.launcher.hotkey, self.launcher.toggle),
+            ("launcher", self.cfg.launcher.hotkey, unlocked(self.launcher.toggle)),
             ("lock", hk.lock, self.lock),
-            ("terminal", hk.terminal, actions.open_terminal),
-            ("files", hk.files, actions.open_files),
-            ("show_desktop", hk.show_desktop, actions.toggle_show_desktop),
-            ("screenshot", hk.screenshot, actions.screenshot),
-            ("volume_up", hk.volume_up, lambda: actions.volume_step(5)),
-            ("volume_down", hk.volume_down, lambda: actions.volume_step(-5)),
-            ("mute", hk.mute, actions.toggle_mute),
-            ("brightness_up", hk.brightness_up, lambda: actions.brightness_step(0.1)),
+            ("terminal", hk.terminal, unlocked(actions.open_terminal)),
+            ("files", hk.files, unlocked(actions.open_files)),
+            (
+                "show_desktop",
+                hk.show_desktop,
+                unlocked(actions.toggle_show_desktop),
+            ),
+            ("screenshot", hk.screenshot, unlocked(actions.screenshot)),
+            ("volume_up", hk.volume_up, unlocked(lambda: actions.volume_step(5))),
+            (
+                "volume_down",
+                hk.volume_down,
+                unlocked(lambda: actions.volume_step(-5)),
+            ),
+            ("mute", hk.mute, unlocked(actions.toggle_mute)),
+            (
+                "brightness_up",
+                hk.brightness_up,
+                unlocked(lambda: actions.brightness_step(0.1)),
+            ),
             (
                 "brightness_down",
                 hk.brightness_down,
-                lambda: actions.brightness_step(-0.1),
+                unlocked(lambda: actions.brightness_step(-0.1)),
             ),
         ]
         return [
@@ -201,9 +224,6 @@ class Shell:
         ]
 
     # -- session -------------------------------------------------------
-
-    def _dialog_parent(self):
-        return self.desktop if self.desktop is not None else self.panel
 
     def lock(self) -> None:
         """Lock the session now (hotkey, power menu, ScreenSaver.Lock)."""
