@@ -141,7 +141,8 @@ muted = "#8b93a7"
 border = "rgba(255, 180, 84, 0.16)"
 font_family = "Sans"
 font_size = "10.5pt"
-# Applied to GTK applications through XSETTINGS.
+# Applied to GTK applications through XSETTINGS. prefer_dark publishes the
+# dark variant of gtk_theme (for example Adwaita:dark).
 gtk_theme = "Adwaita"
 prefer_dark = true
 icon_theme = "Adwaita"

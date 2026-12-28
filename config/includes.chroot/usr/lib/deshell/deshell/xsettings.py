@@ -81,9 +81,17 @@ def build_settings(settings: list[tuple[str, object]], serial: int = 1) -> bytes
 
 
 def settings_for_theme(theme: ThemeConfig) -> list[tuple[str, object]]:
-    """The XSETTINGS list published for a :class:`ThemeConfig`."""
+    """The XSETTINGS list published for a :class:`ThemeConfig`.
+
+    GTK3 has no XSETTINGS name for ``gtk-application-prefer-dark-theme``; it
+    selects a dark variant from a ``Name:variant`` theme name instead
+    (``gtk-theme-name = "Adwaita:dark"`` loads the built-in dark CSS).
+    """
+    theme_name = theme.gtk_theme
+    if theme.prefer_dark and ":" not in theme_name:
+        theme_name = f"{theme_name}:dark"
     return [
-        ("Net/ThemeName", theme.gtk_theme),
+        ("Net/ThemeName", theme_name),
         ("Net/IconThemeName", theme.icon_theme),
         ("Gtk/FontName", theme.gtk_font),
         ("Gtk/ApplicationPreferDarkTheme", 1 if theme.prefer_dark else 0),
