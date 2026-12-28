@@ -87,11 +87,11 @@ class HotkeysConfig:
     files: str = "<Super>e"
     show_desktop: str = "<Super>d"
     screenshot: str = "Print"
-    volume_up: str = "<XF86AudioRaiseVolume>"
-    volume_down: str = "<XF86AudioLowerVolume>"
-    mute: str = "<XF86AudioMute>"
-    brightness_up: str = "<XF86MonBrightnessUp>"
-    brightness_down: str = "<XF86MonBrightnessDown>"
+    volume_up: str = "XF86AudioRaiseVolume"
+    volume_down: str = "XF86AudioLowerVolume"
+    mute: str = "XF86AudioMute"
+    brightness_up: str = "XF86MonBrightnessUp"
+    brightness_down: str = "XF86MonBrightnessDown"
 
 
 @dataclass
@@ -168,17 +168,17 @@ idle_minutes = 10     # lock after this many idle minutes; 0 disables
 show_clock = true
 
 [hotkeys]
-# Empty string disables a binding.
+# Empty string disables a binding. Media keys are bare keysym names.
 lock = "<Super>l"
 terminal = "<Super>Return"
 files = "<Super>e"
 show_desktop = "<Super>d"
 screenshot = "Print"
-volume_up = "<XF86AudioRaiseVolume>"
-volume_down = "<XF86AudioLowerVolume>"
-mute = "<XF86AudioMute>"
-brightness_up = "<XF86MonBrightnessUp>"
-brightness_down = "<XF86MonBrightnessDown>"
+volume_up = "XF86AudioRaiseVolume"
+volume_down = "XF86AudioLowerVolume"
+mute = "XF86AudioMute"
+brightness_up = "XF86MonBrightnessUp"
+brightness_down = "XF86MonBrightnessDown"
 
 [session]
 autostart = true

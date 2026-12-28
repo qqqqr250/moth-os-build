@@ -36,14 +36,15 @@ def _pad4(data: bytes) -> bytes:
 def build_settings(settings: list[tuple[str, object]], serial: int = 1) -> bytes:
     """Serialise settings into the ``_XSETTINGS_SETTINGS`` property format.
 
+    Layout (as parsed by GTK's xsettings-client.c):
+    byte order (0 = LSBFirst), 3 pad, serial, number of settings, then for
+    each setting: type (CARD16), name length including NUL (CARD16), name
+    padded to 4, last-change serial, value.
+
     Values may be ``int`` (Integer), ``str`` (String) or an ``(r, g, b)``
     tuple of 0-65535 values (Color).
     """
-    out = bytearray()
-    out.append(LSB_FIRST)
-    out += b"\x00" * 3
-    out += struct.pack("<I", serial & 0xFFFFFFFF)
-
+    entries: list[tuple[int, bytes, bytes]] = []
     for name, value in settings:
         if isinstance(value, bool):
             value = 1 if value else 0
@@ -57,14 +58,22 @@ def build_settings(settings: list[tuple[str, object]], serial: int = 1) -> bytes
         elif isinstance(value, (tuple, list)) and len(value) == 3:
             kind = TYPE_COLOR
             red, green, blue = (int(c) & 0xFFFF for c in value)
-            payload = struct.pack("<HHHH", red, green, blue, 0)
+            payload = struct.pack("<HHHH", red, green, blue, 0xFFFF)
         else:
             log.warning("xsettings: unsupported value for %s: %r", name, value)
             continue
+        entries.append((kind, name.encode("ascii", "replace") + b"\x00", payload))
 
-        name_raw = _pad4(name.encode("ascii", "replace") + b"\x00")
-        out += struct.pack("<HH", kind, 0)
-        out += name_raw
+    out = bytearray()
+    out.append(LSB_FIRST)
+    out += b"\x00" * 3
+    out += struct.pack("<I", serial & 0xFFFFFFFF)
+    out += struct.pack("<I", len(entries))
+
+    for kind, name_raw, payload in entries:
+        # CARD16 type (low byte), CARD16 name-length (includes the NUL)
+        out += struct.pack("<HH", kind, len(name_raw))
+        out += _pad4(name_raw)
         out += struct.pack("<I", serial & 0xFFFFFFFF)
         out += payload
 
