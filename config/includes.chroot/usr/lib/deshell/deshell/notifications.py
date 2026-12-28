@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import logging
 import os
+import time
 from dataclasses import dataclass, field
 
 import gi
@@ -86,6 +87,7 @@ class Notification:
     hints: dict = field(default_factory=dict)
     timeout: int = 0  # milliseconds; 0 means never expire
     urgency: int = 1  # 0 low, 1 normal, 2 critical
+    timestamp: float = field(default_factory=time.time)
 
     @property
     def desktop_entry(self) -> str:

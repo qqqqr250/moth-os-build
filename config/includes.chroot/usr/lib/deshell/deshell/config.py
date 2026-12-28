@@ -23,13 +23,22 @@ class PanelConfig:
     position: str = "top"  # "top" or "bottom"
     height: int = 34
     margin: int = 0  # outer gap; 0 means edge to edge
-    # 2 added the memory indicator; 3 added the dim / low-power toggle
-    modules_version: int = 3
+    # 2 added the memory indicator; 3 added the dim / low-power toggle;
+    # 4 added the system monitor and the notification centre
+    modules_version: int = 4
     left: list[str] = field(default_factory=lambda: ["launcher", "workspaces"])
     center: list[str] = field(default_factory=lambda: ["tasklist"])
     right: list[str] = field(
         default_factory=lambda: [
-            "volume", "memory", "dim", "battery", "tray", "clock", "power"
+            "volume",
+            "memory",
+            "dim",
+            "system",
+            "battery",
+            "tray",
+            "notify",
+            "clock",
+            "power",
         ]
     )
 
@@ -92,6 +101,16 @@ class HotkeysConfig:
     mute: str = "XF86AudioMute"
     brightness_up: str = "XF86MonBrightnessUp"
     brightness_down: str = "XF86MonBrightnessDown"
+    screenshot_region: str = "<Shift>Print"
+    screenshot_delay: str = "<Ctrl>Print"
+    overview: str = "<Super>w"
+    clipboard: str = "<Super>v"
+    tile_left: str = "<Super>Left"
+    tile_right: str = "<Super>Right"
+    tile_maximize: str = "<Super>Up"
+    tile_minimize: str = "<Super>Down"
+    workspace_left: str = "<Super><Shift>Left"
+    workspace_right: str = "<Super><Shift>Right"
 
 
 @dataclass
@@ -100,10 +119,23 @@ class SessionConfig:
 
 
 @dataclass
+class PowerConfig:
+    # Turn the display off (DPMS) after this many idle minutes; 0 disables.
+    dpms_minutes: int = 5
+
+
+@dataclass
+class ScreenshotConfig:
+    delay_seconds: int = 3  # used by the delayed screenshot hotkey
+    copy_to_clipboard: bool = True
+
+
+@dataclass
 class NotificationsConfig:
     enabled: bool = True
     timeout: int = 6000  # milliseconds used when the client sends -1
     max_visible: int = 3
+    history: int = 50  # entries kept in the notification centre
 
 
 @dataclass
@@ -115,6 +147,8 @@ class ShellConfig:
     lock: LockConfig = field(default_factory=LockConfig)
     hotkeys: HotkeysConfig = field(default_factory=HotkeysConfig)
     session: SessionConfig = field(default_factory=SessionConfig)
+    power: PowerConfig = field(default_factory=PowerConfig)
+    screenshot: ScreenshotConfig = field(default_factory=ScreenshotConfig)
     notifications: NotificationsConfig = field(
         default_factory=NotificationsConfig
     )
@@ -128,10 +162,10 @@ DEFAULT_TOML = """\
 position = "top"      # "top" or "bottom"
 height = 34
 margin = 0
-modules_version = 3
+modules_version = 4
 left = ["launcher", "workspaces"]
 center = ["tasklist"]
-right = ["volume", "memory", "dim", "battery", "tray", "clock", "power"]
+right = ["volume", "memory", "dim", "system", "battery", "tray", "notify", "clock", "power"]
 
 [theme]
 accent = "#ffb454"
@@ -180,14 +214,32 @@ volume_down = "XF86AudioLowerVolume"
 mute = "XF86AudioMute"
 brightness_up = "XF86MonBrightnessUp"
 brightness_down = "XF86MonBrightnessDown"
+screenshot_region = "<Shift>Print"
+screenshot_delay = "<Ctrl>Print"
+overview = "<Super>w"
+clipboard = "<Super>v"
+tile_left = "<Super>Left"
+tile_right = "<Super>Right"
+tile_maximize = "<Super>Up"
+tile_minimize = "<Super>Down"
+workspace_left = "<Super><Shift>Left"
+workspace_right = "<Super><Shift>Right"
 
 [session]
 autostart = true
+
+[power]
+dpms_minutes = 5      # turn the display off after this many idle minutes; 0 disables
+
+[screenshot]
+delay_seconds = 3     # used by the delayed screenshot hotkey
+copy_to_clipboard = true
 
 [notifications]
 enabled = true
 timeout = 6000        # ms used when a client asks for the server default
 max_visible = 3
+history = 50          # entries kept in the notification centre
 """
 
 
@@ -216,8 +268,11 @@ def _validate(cfg: ShellConfig) -> None:
     cfg.launcher.height = max(240, int(cfg.launcher.height))
     cfg.desktop.icon_size = max(24, min(128, int(cfg.desktop.icon_size)))
     cfg.lock.idle_minutes = max(0, int(cfg.lock.idle_minutes))
+    cfg.power.dpms_minutes = max(0, int(cfg.power.dpms_minutes))
+    cfg.screenshot.delay_seconds = max(0, min(60, int(cfg.screenshot.delay_seconds)))
     cfg.notifications.timeout = max(0, int(cfg.notifications.timeout))
     cfg.notifications.max_visible = max(1, int(cfg.notifications.max_visible))
+    cfg.notifications.history = max(0, min(500, int(cfg.notifications.history)))
 
 
 def load_config(path: str | os.PathLike | None = None) -> ShellConfig:
@@ -227,6 +282,7 @@ def load_config(path: str | os.PathLike | None = None) -> ShellConfig:
     loaded: dict = {}
     old_panel = False
     old_dim = False
+    old_system = False
 
     if target.exists():
         try:
@@ -243,6 +299,9 @@ def load_config(path: str | os.PathLike | None = None) -> ShellConfig:
             )
             old_dim = isinstance(panel_data, dict) and (
                 not isinstance(version, int) or version < 3
+            )
+            old_system = isinstance(panel_data, dict) and (
+                not isinstance(version, int) or version < 4
             )
             _merge(cfg, loaded)
         except (OSError, tomllib.TOMLDecodeError) as exc:
@@ -274,7 +333,21 @@ def load_config(path: str | os.PathLike | None = None) -> ShellConfig:
             position = len(right)
         right.insert(position, "dim")
         cfg.panel.right = right
-    cfg.panel.modules_version = 3
+    # Configs written before this release have neither the system monitor
+    # nor the notification centre on the panel. Add them once.
+    if old_system:
+        right = list(cfg.panel.right)
+        for name, after in (("system", "dim"), ("notify", "tray")):
+            if name in right:
+                continue
+            if after in right:
+                right.insert(right.index(after) + 1, name)
+            elif "memory" in right:
+                right.insert(right.index("memory") + 1, name)
+            else:
+                right.append(name)
+        cfg.panel.right = right
+    cfg.panel.modules_version = 4
 
     _validate(cfg)
     return cfg

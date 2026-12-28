@@ -1,10 +1,11 @@
 """Application wiring: display, theme, X11 connection and desktop surfaces.
 
 The shell owns everything that makes the session a desktop environment:
-panel, launcher, notification daemon, desktop icons, lock screen, OSD,
-XSETTINGS theme publishing, idle/suspend locking, global hotkeys and XDG
-autostart. Each piece lives in its own module; this file only constructs them
-and connects the callbacks.
+panel, launcher, notification daemon and centre, desktop icons, lock screen,
+OSD, XSETTINGS theme publishing, idle/suspend locking, DPMS, global hotkeys,
+window tiling/overview, clipboard history, screenshots and XDG autostart.
+Each piece lives in its own module; this file only constructs them and
+connects the callbacks.
 """
 
 from __future__ import annotations
@@ -13,6 +14,7 @@ import logging
 import os
 import shutil
 import subprocess
+from pathlib import Path
 
 import gi
 
@@ -22,17 +24,27 @@ from gi.repository import Gdk, GLib, Gtk  # noqa: E402
 
 from . import __version__, autostart, theme  # noqa: E402
 from .actions import DesktopActions  # noqa: E402
+from .clipboard import ClipboardHistory, ClipboardPopup  # noqa: E402
 from .config import ShellConfig  # noqa: E402
 from .desktop import Desktop  # noqa: E402
+from .dnd import is_dnd  # noqa: E402
 from .hotkeys import HotkeyManager  # noqa: E402
 from .launcher import Launcher  # noqa: E402
 from .lock import LockScreen  # noqa: E402
 from .notification_ui import NotificationStack  # noqa: E402
 from .notifications import NotificationServer  # noqa: E402
+from .notify_center import NotificationCenter  # noqa: E402
 from .osd import Osd  # noqa: E402
 from .panel.panel import Panel  # noqa: E402
-from .screensaver import IdleMonitor, LogindWatcher, ScreenSaverService  # noqa: E402
+from .screenshot import ScreenshotTool  # noqa: E402
+from .screensaver import (  # noqa: E402
+    DpmsManager,
+    IdleMonitor,
+    LogindWatcher,
+    ScreenSaverService,
+)
 from .session import SingleInstance, install_signal_handlers  # noqa: E402
+from .windowops import WindowOps, WorkspaceOverview  # noqa: E402
 from .x11 import X11  # noqa: E402
 from .xsettings import XSettingsManager  # noqa: E402
 
@@ -59,6 +71,7 @@ class Shell:
         self.launcher = None
         self.notification_stack = None
         self.notification_server = None
+        self.notification_center = None
         self.lock_screen = None
         self.osd = None
         self.actions = None
@@ -66,6 +79,14 @@ class Shell:
         self.screensaver = None
         self.idle = None
         self.logind = None
+        self.dpms = None
+        self.screenshot_tool = None
+        self.clipboard_history = None
+        self.clipboard_popup = None
+        self.overview = None
+        self.window_ops = None
+        self._panel_top = 0
+        self._panel_bottom = 0
 
         try:
             self.screen = Gdk.Screen.get_default()
@@ -104,7 +125,17 @@ class Shell:
                 if cfg.panel.position == "top"
                 else 0
             )
+            self._panel_top = panel_top
+            self._panel_bottom = panel_bottom
+
             self.osd = Osd(bottom_offset=panel_bottom)
+            self.screenshot_tool = ScreenshotTool(
+                on_done=self._on_screenshot_done, copy=cfg.screenshot.copy_to_clipboard
+            )
+            self.clipboard_history = ClipboardHistory()
+            self.clipboard_popup = ClipboardPopup(self.clipboard_history)
+            self.overview = WorkspaceOverview()
+            self.window_ops = WindowOps(self.x11, self._work_area)
 
             self.panel = Panel(cfg.panel, self.x11)
             self.launcher = Launcher(cfg.launcher)
@@ -116,19 +147,31 @@ class Shell:
                     cfg.notifications.max_visible, panel_bottom
                 )
                 server = NotificationServer(cfg.notifications.timeout)
-                server.on_notify = stack.show
+                center = NotificationCenter(cfg.notifications.history)
+                center.on_close = server.close
+                center.on_action = server.invoke_action
+                server.on_notify = self._on_notify
                 server.on_close = stack.remove
                 stack.on_dismiss = server.close
-                stack.on_action = server.invoke_action
+                stack.on_action = self._on_toast_action
                 server.start()
                 self.notification_stack = stack
                 self.notification_server = server
+                self.notification_center = center
+                self.panel.notification_center = center
+                for widget in self.panel._modules:
+                    if (
+                        getattr(widget, "module_name", "") == "notify"
+                        and hasattr(widget, "refresh")
+                    ):
+                        center.add_listener(widget.refresh)
 
             self.lock_screen = LockScreen(cfg.lock, on_unlock=self._on_unlocked)
             self.panel.on_lock = self.lock
 
             self.actions = DesktopActions(cfg)
             self.actions.osd = self.osd
+            self.actions.screenshot_tool = self.screenshot_tool
             self.actions.on_lock = self.lock
             self.actions.on_launcher = self.launcher.toggle
 
@@ -151,9 +194,11 @@ class Shell:
                 lambda: self.screensaver.inhibited,
             )
             self.logind = LogindWatcher(self.lock)
+            self.idle.start()
             if cfg.lock.enabled:
-                self.idle.start()
                 self.logind.start()
+            self.dpms = DpmsManager(self.idle, cfg.power.dpms_minutes * 60)
+            self.dpms.start()
 
             self.hotkeys = HotkeyManager(self._hotkey_bindings())
             self.hotkeys.start()
@@ -177,6 +222,7 @@ class Shell:
     def _hotkey_bindings(self) -> list[tuple[str, str, object]]:
         hk = self.cfg.hotkeys
         actions = self.actions
+        ops = self.window_ops
 
         def unlocked(callback):
             """Ignore session shortcuts while the lock screen is up."""
@@ -198,7 +244,21 @@ class Shell:
                 hk.show_desktop,
                 unlocked(actions.toggle_show_desktop),
             ),
-            ("screenshot", hk.screenshot, unlocked(actions.screenshot)),
+            ("screenshot", hk.screenshot, unlocked(lambda: actions.screenshot())),
+            (
+                "screenshot_region",
+                hk.screenshot_region,
+                unlocked(lambda: actions.screenshot(region=True)),
+            ),
+            (
+                "screenshot_delay",
+                hk.screenshot_delay,
+                unlocked(
+                    lambda: actions.screenshot(
+                        delay=self.cfg.screenshot.delay_seconds
+                    )
+                ),
+            ),
             ("volume_up", hk.volume_up, unlocked(lambda: actions.volume_step(5))),
             (
                 "volume_down",
@@ -216,6 +276,22 @@ class Shell:
                 hk.brightness_down,
                 unlocked(lambda: actions.brightness_step(-0.1)),
             ),
+            ("overview", hk.overview, unlocked(self.overview.toggle)),
+            ("clipboard", hk.clipboard, unlocked(self.clipboard_popup.toggle)),
+            ("tile_left", hk.tile_left, unlocked(lambda: ops.tile("left"))),
+            ("tile_right", hk.tile_right, unlocked(lambda: ops.tile("right"))),
+            ("tile_maximize", hk.tile_maximize, unlocked(ops.maximize)),
+            ("tile_minimize", hk.tile_minimize, unlocked(ops.minimize)),
+            (
+                "workspace_left",
+                hk.workspace_left,
+                unlocked(lambda: ops.move_workspace(-1)),
+            ),
+            (
+                "workspace_right",
+                hk.workspace_right,
+                unlocked(lambda: ops.move_workspace(1)),
+            ),
         ]
         return [
             (name, accelerator, callback)
@@ -223,7 +299,44 @@ class Shell:
             if accelerator
         ]
 
+    # -- notifications -------------------------------------------------
+
+    def _on_notify(self, notification) -> None:
+        center = self.notification_center
+        if center is not None:
+            center.add(notification)
+        if (
+            self.notification_stack is not None
+            and not self._is_locked()
+            and not is_dnd()
+        ):
+            self.notification_stack.show(notification)
+
+    def _on_toast_action(self, nid: int, key: str) -> None:
+        if self.notification_server is not None:
+            self.notification_server.invoke_action(nid, key)
+        if self.notification_center is not None:
+            self.notification_center.remove(nid)
+
     # -- session -------------------------------------------------------
+
+    def _is_locked(self) -> bool:
+        return self.lock_screen is not None and self.lock_screen.is_active
+
+    def _work_area(self) -> tuple[int, int, int, int]:
+        geo = self.screen.get_monitor_geometry(0)
+        top = self._panel_top
+        bottom = self._panel_bottom
+        return (
+            geo.x,
+            geo.y + top,
+            geo.width,
+            max(1, geo.height - top - bottom),
+        )
+
+    def _on_screenshot_done(self, path) -> None:
+        if path and self.osd is not None:
+            self.osd.show_text("camera-photo-symbolic", f"Saved {Path(path).name}")
 
     def lock(self) -> None:
         """Lock the session now (hotkey, power menu, ScreenSaver.Lock)."""
@@ -232,6 +345,10 @@ class Shell:
         try:
             if self.launcher is not None and self.launcher.get_visible():
                 self.launcher.hide()
+            if self.overview is not None and self.overview.is_open:
+                self.overview.close_overview()
+            if self.clipboard_popup is not None and self.clipboard_popup.is_open:
+                self.clipboard_popup.hide()
             if self.notification_stack is not None:
                 self.notification_stack.set_suppressed(True)
             self.lock_screen.lock()
@@ -313,13 +430,14 @@ class Shell:
             self._lock.release()
 
     def _cleanup(self) -> None:
-        for obj in (self.idle, self.logind, self.screensaver):
+        for obj in (self.dpms, self.idle, self.logind, self.screensaver):
             stop = getattr(obj, "stop", None)
             if stop is not None:
                 try:
                     stop()
                 except Exception:
                     log.exception("session service stop failed")
+        self.dpms = None
         self.idle = None
         self.logind = None
         self.screensaver = None
@@ -328,6 +446,18 @@ class Shell:
                 self.lock_screen._unlock()
             except Exception:
                 pass
+        if self.overview is not None:
+            try:
+                self.overview.destroy()
+            except Exception:
+                pass
+            self.overview = None
+        if self.clipboard_popup is not None:
+            try:
+                self.clipboard_popup.destroy()
+            except Exception:
+                pass
+            self.clipboard_popup = None
         if self.desktop is not None:
             try:
                 self.desktop.shutdown()

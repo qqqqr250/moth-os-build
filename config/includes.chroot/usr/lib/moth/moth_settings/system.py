@@ -468,6 +468,11 @@ def update_deshell_config(updates: dict[str, dict]) -> Path:
         "theme",
         "launcher",
         "desktop",
+        "lock",
+        "hotkeys",
+        "session",
+        "power",
+        "screenshot",
         "notifications",
     ):
         values = data.get(section)

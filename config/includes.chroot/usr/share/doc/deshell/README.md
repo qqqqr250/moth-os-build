@@ -25,7 +25,10 @@ another WM and only needs an X11 session.
 | **Wallpaper** | An image or a generated gradient |
 | **Desktop** | Home, Trash and `~/Desktop` icons; right-click desktop menu; Open With, Rename, Trash, Properties |
 | **Lock screen** | Fullscreen PAM lock on every monitor; idle lock, lock on suspend, `ScreenSaver` D-Bus service |
-| **Session** | XDG autostart, XSETTINGS theme for GTK apps, `Super+L`/`Super+Return`/`Super+E`/`Super+D`/`Print` and media-key hotkeys, volume/brightness OSD, screenshots |
+| **Session** | XDG autostart, XSETTINGS theme for GTK apps, global hotkeys, volume/brightness OSD, DPMS blanking |
+| **Notifications** | History centre with Do Not Disturb (bell on the panel), toast popups, `org.freedesktop.Notifications` |
+| **Windows** | Tiling (`Super+Left/Right/Up/Down`), move window between desktops (`Super+Shift+Left/Right`), workspace overview (`Super+W`) |
+| **Tools** | Screenshots (full, region, delayed) with clipboard copy, clipboard history (`Super+V`), system monitor module (CPU, temperature, network, uptime) |
 
 Python 3 + GTK3, configured with one TOML file.
 
@@ -97,9 +100,11 @@ Settings live in `~/.config/deshell/config.toml`, created on first run.
 | `[launcher]` | Global hotkey and window size |
 | `[desktop]` | Wallpaper image or gradient colours; icons, icon size, Home and Trash toggles |
 | `[lock]` | Lock screen on/off, idle minutes (0 disables), clock |
-| `[hotkeys]` | Global shortcuts: lock, terminal, files, show desktop, screenshot, volume and brightness keys (empty string disables) |
+| `[hotkeys]` | Global shortcuts: lock, terminal, files, show desktop, overview, clipboard, screenshots (full/region/delayed), tiling, workspace moves, volume and brightness keys (empty string disables) |
 | `[session]` | `autostart` to launch XDG autostart applications |
-| `[notifications]` | Timeout and maximum number of visible toasts |
+| `[power]` | `dpms_minutes`: turn the display off after idle (0 disables) |
+| `[screenshot]` | Delay for the delayed screenshot hotkey, clipboard copy |
+| `[notifications]` | Timeout, maximum visible toasts and history size |
 
 ## License
 

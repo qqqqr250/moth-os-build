@@ -298,7 +298,6 @@ class AppearancePage(Page):
                     "panel": {
                         "position": position,
                         "height": int(self.height.get_value()),
-                        "modules_version": 2,
                     },
                 }
             )
@@ -320,6 +319,246 @@ class AppearancePage(Page):
         )
         dialog.format_secondary_text(
             "The desktop restarts with the new appearance after you log in again."
+        )
+        dialog.add_button("Later", Gtk.ResponseType.CANCEL)
+        dialog.add_button("Log Out", Gtk.ResponseType.OK)
+        response = dialog.run()
+        dialog.destroy()
+        if response != Gtk.ResponseType.OK:
+            return
+        session = os.environ.get("XDG_SESSION_ID", "")
+        if session:
+            system.run(["loginctl", "terminate-session", session], timeout=10)
+        else:
+            system.run(["pkill", "-TERM", "-x", "deshell"], timeout=5)
+
+
+# --------------------------------------------------------------------------
+# desktop environment (deshell)
+
+HOTKEY_DEFAULTS = {
+    "lock": "<Super>l",
+    "terminal": "<Super>Return",
+    "files": "<Super>e",
+    "show_desktop": "<Super>d",
+    "overview": "<Super>w",
+    "clipboard": "<Super>v",
+    "screenshot": "Print",
+    "screenshot_region": "<Shift>Print",
+    "screenshot_delay": "<Ctrl>Print",
+    "volume_up": "XF86AudioRaiseVolume",
+    "volume_down": "XF86AudioLowerVolume",
+    "mute": "XF86AudioMute",
+    "brightness_up": "XF86MonBrightnessUp",
+    "brightness_down": "XF86MonBrightnessDown",
+    "tile_left": "<Super>Left",
+    "tile_right": "<Super>Right",
+    "tile_maximize": "<Super>Up",
+    "tile_minimize": "<Super>Down",
+    "workspace_left": "<Super><Shift>Left",
+    "workspace_right": "<Super><Shift>Right",
+}
+
+
+class DesktopPage(Page):
+    """Desktop environment settings for deshell (theme, desktop, lock, power, hotkeys)."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        cfg = system.deshell_config()
+
+        def group(name: str) -> dict:
+            value = cfg.get(name)
+            return value if isinstance(value, dict) else {}
+
+        theme = group("theme")
+        desktop = group("desktop")
+        lock = group("lock")
+        session = group("session")
+        power = group("power")
+        screenshot = group("screenshot")
+        launcher = group("launcher")
+        hotkeys = group("hotkeys")
+
+        self.pack(section("Theme for GTK applications"))
+        self.pack(
+            hint(
+                "Published through XSETTINGS when the desktop starts. The dark "
+                "variant of the theme is selected automatically when Dark theme "
+                "is on (for example Adwaita:dark)."
+            )
+        )
+        self.prefer_dark = Gtk.Switch()
+        self.prefer_dark.set_active(bool(theme.get("prefer_dark", True)))
+        self.pack(row("Dark theme", self.prefer_dark))
+        self.gtk_theme = Gtk.Entry()
+        self.gtk_theme.set_text(str(theme.get("gtk_theme", "Adwaita")))
+        self.pack(row("GTK theme", self.gtk_theme, "Adwaita, HighContrast, ..."))
+        self.icon_theme = Gtk.Entry()
+        self.icon_theme.set_text(str(theme.get("icon_theme", "Adwaita")))
+        self.pack(row("Icon theme", self.icon_theme))
+
+        self.pack(section("Desktop"))
+        self.icons = Gtk.Switch()
+        self.icons.set_active(bool(desktop.get("icons", True)))
+        self.pack(row("Desktop icons", self.icons, "Home, Trash and the contents of ~/Desktop"))
+        self.icon_size = Gtk.SpinButton.new_with_range(24, 128, 1)
+        self.icon_size.set_value(float(desktop.get("icon_size", 48)))
+        self.pack(row("Icon size", self.icon_size, "Pixels"))
+        self.show_home = Gtk.Switch()
+        self.show_home.set_active(bool(desktop.get("show_home", True)))
+        self.pack(row("Show Home icon", self.show_home))
+        self.show_trash = Gtk.Switch()
+        self.show_trash.set_active(bool(desktop.get("show_trash", True)))
+        self.pack(row("Show Trash icon", self.show_trash))
+
+        self.pack(section("Lock screen and power"))
+        self.lock_enabled = Gtk.Switch()
+        self.lock_enabled.set_active(bool(lock.get("enabled", True)))
+        self.pack(row("Lock screen", self.lock_enabled, "Idle and suspend locking; manual lock always works"))
+        self.idle_minutes = Gtk.SpinButton.new_with_range(0, 240, 1)
+        self.idle_minutes.set_value(float(lock.get("idle_minutes", 10)))
+        self.pack(row("Lock after idle", self.idle_minutes, "Minutes; 0 disables"))
+        self.show_clock = Gtk.Switch()
+        self.show_clock.set_active(bool(lock.get("show_clock", True)))
+        self.pack(row("Clock on the lock screen", self.show_clock))
+        self.dpms_minutes = Gtk.SpinButton.new_with_range(0, 240, 1)
+        self.dpms_minutes.set_value(float(power.get("dpms_minutes", 5)))
+        self.pack(row("Turn display off after idle", self.dpms_minutes, "Minutes (DPMS); 0 disables"))
+        self.autostart = Gtk.Switch()
+        self.autostart.set_active(bool(session.get("autostart", True)))
+        self.pack(row("Start autostart applications", self.autostart, "XDG autostart entries"))
+        self.shot_delay = Gtk.SpinButton.new_with_range(0, 60, 1)
+        self.shot_delay.set_value(float(screenshot.get("delay_seconds", 3)))
+        self.pack(row("Screenshot delay", self.shot_delay, "Seconds for the delayed screenshot hotkey"))
+        self.shot_clip = Gtk.Switch()
+        self.shot_clip.set_active(bool(screenshot.get("copy_to_clipboard", True)))
+        self.pack(row("Copy screenshots to clipboard", self.shot_clip))
+
+        self.pack(section("Global hotkeys"))
+        self.pack(
+            hint(
+                "GTK accelerator syntax: <Super>l, <Shift>Print, XF86AudioRaiseVolume. "
+                "Leave an entry empty to disable that shortcut."
+            )
+        )
+        grid = Gtk.Grid(column_spacing=14, row_spacing=6)
+        self.hotkey_entries: dict[tuple[str, str], Gtk.Entry] = {}
+        specs = [("launcher", "hotkey", "Launcher")]
+        specs += [(key, key, label) for key, label in (
+            ("lock", "Lock screen"),
+            ("terminal", "Terminal"),
+            ("files", "Files"),
+            ("show_desktop", "Show desktop"),
+            ("overview", "Workspace overview"),
+            ("clipboard", "Clipboard history"),
+            ("screenshot", "Screenshot"),
+            ("screenshot_region", "Screenshot region"),
+            ("screenshot_delay", "Screenshot delayed"),
+            ("volume_up", "Volume up"),
+            ("volume_down", "Volume down"),
+            ("mute", "Mute"),
+            ("brightness_up", "Brightness up"),
+            ("brightness_down", "Brightness down"),
+            ("tile_left", "Tile window left"),
+            ("tile_right", "Tile window right"),
+            ("tile_maximize", "Maximize / restore window"),
+            ("tile_minimize", "Minimize window"),
+            ("workspace_left", "Move window to previous desktop"),
+            ("workspace_right", "Move window to next desktop"),
+        )]
+        for index, (section_name, key, label) in enumerate(specs):
+            column = 0 if index % 2 == 0 else 2
+            grid_row = index // 2
+            name_label = Gtk.Label(label=label)
+            name_label.set_xalign(0.0)
+            entry = Gtk.Entry()
+            if section_name == "launcher":
+                value = launcher.get("hotkey", "<Super>space")
+            else:
+                value = hotkeys.get(key, HOTKEY_DEFAULTS.get(key, ""))
+            entry.set_text(str(value))
+            entry.set_hexpand(True)
+            entry.set_width_chars(18)
+            self.hotkey_entries[(section_name, key)] = entry
+            grid.attach(name_label, column, grid_row, 1, 1)
+            grid.attach(entry, column + 1, grid_row, 1, 1)
+        self.pack(grid)
+
+        save = Gtk.Button(label="Save Desktop Settings")
+        save.connect("clicked", self._save)
+        logout = Gtk.Button(label="Log Out to Apply…")
+        logout.connect("clicked", lambda _b: self._offer_logout())
+        buttons = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        buttons.set_halign(Gtk.Align.END)
+        buttons.pack_start(logout, False, False, 0)
+        buttons.pack_end(save, False, False, 0)
+        self.pack(buttons)
+
+        self.status = message()
+        self.pack(self.status)
+        self.pack(
+            hint(
+                "Desktop settings are read when the desktop starts. Log out and "
+                "back in to apply them."
+            )
+        )
+
+    def _save(self, _button) -> None:
+        hotkey_updates: dict[str, str] = {}
+        launcher_updates: dict[str, str] = {}
+        for (section_name, key), entry in self.hotkey_entries.items():
+            value = entry.get_text().strip()
+            if section_name == "launcher":
+                launcher_updates[key] = value or "<Super>space"
+            else:
+                hotkey_updates[key] = value
+        updates = {
+            "theme": {
+                "prefer_dark": bool(self.prefer_dark.get_active()),
+                "gtk_theme": self.gtk_theme.get_text().strip() or "Adwaita",
+                "icon_theme": self.icon_theme.get_text().strip() or "Adwaita",
+            },
+            "desktop": {
+                "icons": bool(self.icons.get_active()),
+                "icon_size": int(self.icon_size.get_value()),
+                "show_home": bool(self.show_home.get_active()),
+                "show_trash": bool(self.show_trash.get_active()),
+            },
+            "lock": {
+                "enabled": bool(self.lock_enabled.get_active()),
+                "idle_minutes": int(self.idle_minutes.get_value()),
+                "show_clock": bool(self.show_clock.get_active()),
+            },
+            "power": {"dpms_minutes": int(self.dpms_minutes.get_value())},
+            "session": {"autostart": bool(self.autostart.get_active())},
+            "screenshot": {
+                "delay_seconds": int(self.shot_delay.get_value()),
+                "copy_to_clipboard": bool(self.shot_clip.get_active()),
+            },
+            "launcher": launcher_updates,
+            "hotkeys": hotkey_updates,
+        }
+        try:
+            system.update_deshell_config(updates)
+        except OSError as exc:
+            set_message(self.status, f"Could not save: {exc}", True)
+            return
+        set_message(
+            self.status,
+            "Saved. Log out and back in to apply the desktop settings.",
+        )
+
+    def _offer_logout(self) -> None:
+        dialog = Gtk.MessageDialog(
+            transient_for=self.get_toplevel(),
+            modal=True,
+            message_type=Gtk.MessageType.QUESTION,
+            buttons=Gtk.ButtonsType.NONE,
+            text="Log out now?",
+        )
+        dialog.format_secondary_text(
+            "The desktop restarts with the new settings after you log in again."
         )
         dialog.add_button("Later", Gtk.ResponseType.CANCEL)
         dialog.add_button("Log Out", Gtk.ResponseType.OK)

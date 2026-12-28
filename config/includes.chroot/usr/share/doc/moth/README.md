@@ -95,24 +95,57 @@ the window manager: window frames, Alt+Tab, workspaces):
   `org.freedesktop.ScreenSaver` D-Bus service (for example while playing a
   video).
 - **Global hotkeys** — `Super+Space` launcher, `Super+L` lock, `Super+Return`
-  terminal, `Super+E` files, `Super+D` show desktop, `Print` screenshot (saved
-  to `~/Pictures` with an on-screen confirmation), the volume keys
-  (`XF86AudioRaiseVolume`, `XF86AudioLowerVolume`, `XF86AudioMute`) with a
-  volume OSD, and the brightness keys (`XF86MonBrightnessUp/Down`) with a
-  brightness OSD. Every binding can be changed or disabled in `[hotkeys]`
-  (the launcher shortcut lives in `[launcher] hotkey`) in
-  `~/.config/deshell/config.toml`.
+  terminal, `Super+E` files, `Super+D` show desktop, `Print` screenshot
+  (saved to `~/Pictures`, copied to the clipboard, with an on-screen
+  confirmation), `Shift+Print` region screenshot (drag a rectangle, Esc
+  cancels), `Ctrl+Print` delayed screenshot (`[screenshot] delay_seconds`,
+  default 3 s), the volume keys (`XF86AudioRaiseVolume`,
+  `XF86AudioLowerVolume`, `XF86AudioMute`) with a volume OSD, and the
+  brightness keys (`XF86MonBrightnessUp/Down`) with a brightness OSD.
+  Window management: `Super+Left`/`Super+Right` tile the active window to
+  half of the screen, `Super+Up` maximizes/restores, `Super+Down`
+  minimizes (or unmaximizes), `Super+Shift+Left`/`Right` move the window to
+  the previous/next desktop and follow it, `Super+W` opens the **workspace
+  overview** (all desktops and their windows; click to switch, 1–9 jumps,
+  Esc closes). `Super+V` opens the **clipboard history** (texts copied while
+  the session runs; Enter copies the selected entry back). Every binding can
+  be changed or disabled in `[hotkeys]` (the launcher shortcut lives in
+  `[launcher] hotkey`) in `~/.config/deshell/config.toml`, or in
+  **Settings → Desktop**.
+- **Notification centre and Do Not Disturb** — the bell button on the panel
+  shows the number of notifications in the history. Clicking it opens the
+  centre: click an entry to invoke its default action, × to dismiss, Clear to
+  remove all, DND toggles Do Not Disturb. With DND on (amber `DND` pill; also
+  `deshell --dnd on|off|toggle|status` or `>dnd` in the launcher) no toasts
+  pop up, but notifications still land in the centre. Notifications are also
+  suppressed while the screen is locked.
+- **System monitor** — the panel's `CPU 12% 45°C` indicator shows processor
+  usage and the highest readable temperature (thermal zones and hwmon);
+  clicking it opens CPU, load average, temperature, network rates and uptime.
+- **Power saving** — after `[power] dpms_minutes` (default 5) without input
+  the display is turned off with DPMS (`xset dpms force off`); the idle lock
+  follows at `[lock] idle_minutes`.
+- **Launcher extras** — the launcher shows recently used applications first
+  when the search box is empty, has category chips (All, Internet, Office,
+  Graphics, Sound & Video, Games, Development, System, Utilities, Settings,
+  ...) and a right-click menu on each tile (*Launch*, *Hide from Launcher*;
+  hidden entries are kept in `~/.config/deshell/hidden_apps.json`).
 - **Autostart** — XDG autostart applications from `/etc/xdg/autostart` and
   `~/.config/autostart` are started with the session (`Hidden`, `OnlyShowIn`,
   `NotShowIn`, `TryExec`, delays and user overrides are honoured). Turn it off
   with `autostart = false` in `[session]`.
 - **Theme for all GTK apps** — deshell is the session's XSETTINGS manager and
-  publishes the dark Adwaita theme, icon theme and font to every GTK
-  application, so PCManFM, Settings and the Store match the desktop.
+  publishes the dark variant of the GTK theme (`Adwaita:dark`), icon theme and
+  font to every GTK application, so PCManFM, Settings and the Store match the
+  desktop. Change them in **Settings → Desktop**.
 - **Openbox theme** — the window decorations use the MOTH Openbox theme
   (charcoal titlebars, amber buttons, dark menus) from
   `/etc/xdg/moth/openbox/rc.xml` and `/usr/share/themes/MOTH`; the desktop
   right-click is handled by deshell, not by an Openbox root menu.
+- **Settings** — **Settings → Desktop** edits the theme/XSETTINGS values,
+  desktop icons and size, lock screen and DPMS times, autostart, screenshot
+  options and every global hotkey; changes are written to
+  `~/.config/deshell/config.toml` and apply after logging out and back in.
 
 The power menu and desktop menu use the same MOTH palette and confirmation
 dialogs; the desktop menu's *Change Wallpaper…* and *Display Settings…* open

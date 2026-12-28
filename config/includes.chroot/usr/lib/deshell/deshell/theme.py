@@ -562,6 +562,251 @@ menu.desktop-menu separator {{
 menu.desktop-menu arrow {{
     color: {muted};
 }}
+
+/* Launcher category chips. */
+.launcher-cats {{
+    background-color: transparent;
+}}
+
+.launcher-cat {{
+    background-image: none;
+    background-color: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: none;
+    text-shadow: none;
+    color: {muted};
+    border-radius: 12px;
+    padding: 2px 10px;
+    min-height: 0;
+    font-size: 9pt;
+}}
+
+.launcher-cat:hover {{
+    background-color: rgba(255, 255, 255, 0.1);
+}}
+
+.launcher-cat:checked {{
+    background-color: {accent_soft};
+    border-color: {accent_dim};
+    color: {foreground};
+}}
+
+/* Notification centre popup. */
+#notify-popup {{
+    background-color: transparent;
+}}
+
+.popup-button {{
+    background-image: none;
+    background-color: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow: none;
+    text-shadow: none;
+    color: {foreground};
+    border-radius: 6px;
+    padding: 2px 8px;
+    min-height: 0;
+    font-size: 9pt;
+}}
+
+.popup-button:hover {{
+    background-color: rgba(255, 255, 255, 0.12);
+}}
+
+.popup-button.dnd-on {{
+    background-color: {accent};
+    color: #0e1016;
+}}
+
+#notify-button.dnd-on {{
+    color: #0e1016;
+    background-color: {accent};
+}}
+
+#notify-button.dnd-on:hover {{
+    background-color: {accent};
+}}
+
+.notify-row {{
+    background-image: none;
+    background-color: transparent;
+    border: none;
+    box-shadow: none;
+    text-shadow: none;
+    border-radius: 6px;
+    padding: 6px 6px;
+    min-height: 0;
+}}
+
+.notify-row:hover {{
+    background-color: rgba(255, 255, 255, 0.06);
+}}
+
+.notify-app {{
+    font-family: "DejaVu Sans Mono";
+    font-size: 8.5pt;
+    color: {muted};
+}}
+
+.notify-time {{
+    font-family: "DejaVu Sans Mono";
+    font-size: 8pt;
+    color: {muted};
+}}
+
+.notify-close {{
+    background-image: none;
+    background-color: transparent;
+    border: none;
+    box-shadow: none;
+    text-shadow: none;
+    color: {muted};
+    padding: 0 4px;
+    min-height: 0;
+    min-width: 0;
+    border-radius: 4px;
+}}
+
+.notify-close:hover {{
+    background-color: rgba(255, 255, 255, 0.1);
+    color: {foreground};
+}}
+
+.notify-summary {{
+    color: {foreground};
+    font-weight: 600;
+    font-size: 9.5pt;
+}}
+
+.notify-body {{
+    color: {muted};
+    font-size: 9pt;
+}}
+
+/* System monitor popup. */
+#system-popup {{
+    background-color: transparent;
+}}
+
+.system-detail {{
+    font-family: "DejaVu Sans Mono";
+    font-size: 9pt;
+    color: {foreground};
+}}
+
+/* Clipboard picker. */
+#clipboard-popup {{
+    background-color: #0f1117;
+    border: 1px solid {accent_dim};
+    border-radius: 6px;
+}}
+
+.clipboard-list {{
+    background-color: transparent;
+}}
+
+.clipboard-list row {{
+    border-radius: 4px;
+}}
+
+.clipboard-list row:selected {{
+    background-color: {accent_soft};
+}}
+
+.clipboard-item {{
+    padding: 8px 6px;
+    color: {foreground};
+    font-size: 9.5pt;
+}}
+
+.clipboard-clear {{
+    background-image: none;
+    background-color: transparent;
+    border: none;
+    box-shadow: none;
+    text-shadow: none;
+    color: {muted};
+    padding: 2px 6px;
+    min-height: 0;
+}}
+
+.clipboard-clear:hover {{
+    color: {foreground};
+}}
+
+/* Workspace overview. */
+#overview {{
+    background-color: rgba(7, 8, 12, 0.94);
+}}
+
+.overview-title {{
+    font-family: "DejaVu Sans Mono";
+    font-size: 11pt;
+    color: {accent};
+}}
+
+.overview-card {{
+    background-color: #0f1117;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 8px;
+    padding: 10px;
+}}
+
+.overview-card.active {{
+    border-color: {accent};
+}}
+
+.overview-ws {{
+    font-family: "DejaVu Sans Mono";
+    font-size: 9.5pt;
+    color: {foreground};
+}}
+
+.overview-empty {{
+    color: {muted};
+    font-size: 9pt;
+}}
+
+.overview-window {{
+    background-image: none;
+    background-color: transparent;
+    border: none;
+    box-shadow: none;
+    text-shadow: none;
+    padding: 4px 6px;
+    border-radius: 4px;
+    min-height: 0;
+}}
+
+.overview-window:hover {{
+    background-color: rgba(255, 255, 255, 0.08);
+}}
+
+.overview-window label {{
+    color: {foreground};
+    font-size: 9pt;
+}}
+
+.overview-switch {{
+    background-image: none;
+    background-color: transparent;
+    border: none;
+    box-shadow: none;
+    text-shadow: none;
+    color: {accent};
+    padding: 4px 6px;
+    min-height: 0;
+    font-size: 9pt;
+}}
+
+.overview-switch:hover {{
+    background-color: {accent_soft};
+}}
+
+.overview-hint {{
+    color: {muted};
+    font-size: 9pt;
+}}
 """
 
 

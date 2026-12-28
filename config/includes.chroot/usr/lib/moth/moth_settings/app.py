@@ -12,6 +12,7 @@ from gi.repository import Gio, GLib, Gtk  # noqa: E402
 from .pages import (  # noqa: E402
     AboutPage,
     AppearancePage,
+    DesktopPage,
     DisplayPage,
     LanguagePage,
     NetworkPage,
@@ -29,6 +30,7 @@ stacksidebar row { padding: 8px 6px; }
 PAGES = (
     ("language", "Language", LanguagePage),
     ("appearance", "Appearance", AppearancePage),
+    ("desktop", "Desktop", DesktopPage),
     ("display", "Display", DisplayPage),
     ("network", "Network", NetworkPage),
     ("time", "Date & Time", TimePage),
@@ -41,6 +43,12 @@ ALIASES = {
     "appearance": "appearance",
     "theme": "appearance",
     "wallpaper": "appearance",
+    "desktop": "desktop",
+    "hotkeys": "desktop",
+    "shortcuts": "desktop",
+    "lock": "desktop",
+    "power": "desktop",
+    "session": "desktop",
     "display": "display",
     "screen": "display",
     "network": "network",

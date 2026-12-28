@@ -75,6 +75,46 @@ _lib.XGrabKeyboard.argtypes = [
 _lib.XGrabKeyboard.restype = ctypes.c_int
 _lib.XUngrabKeyboard.argtypes = [Display, ctypes.c_ulong]
 _lib.XUngrabKeyboard.restype = ctypes.c_int
+_lib.XSendEvent.argtypes = [
+    Display,
+    Window,
+    ctypes.c_int,
+    ctypes.c_long,
+    ctypes.c_void_p,
+]
+_lib.XSendEvent.restype = ctypes.c_int
+
+CLIENT_MESSAGE = 33
+SUBSTRUCTURE_MASK = (1 << 19) | (1 << 20)
+
+
+class _XClientMessageData(ctypes.Union):
+    _fields_ = [
+        ("b", ctypes.c_char * 20),
+        ("s", ctypes.c_short * 10),
+        ("l", ctypes.c_long * 5),
+    ]
+
+
+class _XClientMessageEvent(ctypes.Structure):
+    _fields_ = [
+        ("type", ctypes.c_int),
+        ("serial", ctypes.c_ulong),
+        ("send_event", ctypes.c_int),
+        ("display", Display),
+        ("window", Window),
+        ("message_type", Atom),
+        ("format", ctypes.c_int),
+        ("data", _XClientMessageData),
+    ]
+
+
+class _XEvent(ctypes.Union):
+    _fields_ = [
+        ("type", ctypes.c_int),
+        ("xclient", _XClientMessageEvent),
+        ("pad", ctypes.c_long * 24),
+    ]
 
 
 class X11Error(RuntimeError):
@@ -177,6 +217,30 @@ class X11:
 
     def selection_owner(self, selection: str) -> int:
         return _lib.XGetSelectionOwner(self.display, self.atom(selection))
+
+    def send_root_message(self, window: int, message: str, data: list[int]) -> None:
+        """Send an EWMH ClientMessage about ``window`` to the root window."""
+        event = _XEvent()
+        event.xclient.type = CLIENT_MESSAGE
+        event.xclient.window = window
+        event.xclient.message_type = self.atom(message)
+        event.xclient.format = 32
+        for index in range(min(5, len(data))):
+            event.xclient.data.l[index] = int(data[index])
+        ok = _lib.XSendEvent(
+            self.display, self.root, False, SUBSTRUCTURE_MASK, ctypes.byref(event)
+        )
+        if not ok:
+            raise X11Error(f"XSendEvent({message}) failed")
+        _lib.XFlush(self.display)
+
+    def move_resize_window(self, window: int, x: int, y: int, width: int, height: int) -> None:
+        """Ask the window manager to move and resize a client window (EWMH)."""
+        flags = 0xF << 8  # x, y, width and height are present
+        source = 1 << 12  # pager/application source indication
+        self.send_root_message(
+            window, "_NET_MOVERESIZE_WINDOW", [flags | source, x, y, width, height]
+        )
 
     def flush(self) -> None:
         _lib.XFlush(self.display)

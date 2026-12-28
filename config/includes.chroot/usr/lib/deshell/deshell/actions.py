@@ -8,7 +8,6 @@ actions with their confirmation dialogs.
 
 from __future__ import annotations
 
-import datetime
 import logging
 import subprocess
 from pathlib import Path
@@ -18,7 +17,7 @@ import gi
 gi.require_version("Gdk", "3.0")
 gi.require_version("Gio", "2.0")
 gi.require_version("Gtk", "3.0")
-from gi.repository import Gdk, Gio, GLib, Gtk  # noqa: E402
+from gi.repository import Gio, Gtk  # noqa: E402
 
 from .logind import PowerManager  # noqa: E402
 
@@ -73,6 +72,7 @@ class DesktopActions:
         self.parent = parent
         self.power = PowerManager()
         self.osd = None  # set by the shell
+        self.screenshot_tool = None  # set by the shell
         self.on_lock = None
         self.on_launcher = None
         self._brightness = 1.0
@@ -179,35 +179,14 @@ class DesktopActions:
 
     # -- screenshot ----------------------------------------------------
 
-    def screenshot(self) -> str | None:
-        try:
-            root = Gdk.get_default_root_window()
-            width, height = root.get_width(), root.get_height()
-            pixbuf = Gdk.pixbuf_get_from_window(root, 0, 0, width, height)
-            if pixbuf is None:
-                raise RuntimeError("could not capture the screen")
-            pictures = (
-                GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_PICTURES)
-                or str(Path.home())
-            )
-            directory = Path(pictures)
-            directory.mkdir(parents=True, exist_ok=True)
-            stamp = datetime.datetime.now().strftime("%Y-%m-%d %H-%M-%S")
-            target = directory / f"Screenshot from {stamp}.png"
-            counter = 1
-            while target.exists():
-                target = directory / f"Screenshot from {stamp}-{counter}.png"
-                counter += 1
-            pixbuf.savev(str(target), "png", [], [])
-            log.info("screenshot saved to %s", target)
-            if self.osd is not None:
-                self.osd.show_text("camera-photo-symbolic", f"Saved {target.name}")
-            return str(target)
-        except Exception:
-            log.exception("screenshot failed")
-            if self.osd is not None:
-                self.osd.show_text("dialog-error-symbolic", "Screenshot failed")
-            return None
+    def screenshot(self, region: bool = False, delay: int | None = None) -> None:
+        """Capture the screen (optionally a region, optionally after a delay)."""
+        if self.screenshot_tool is None:
+            log.warning("screenshot tool is not available")
+            return
+        self.screenshot_tool.capture(
+            region=bool(region), delay=int(delay or 0)
+        )
 
     # -- volume and brightness -----------------------------------------
 

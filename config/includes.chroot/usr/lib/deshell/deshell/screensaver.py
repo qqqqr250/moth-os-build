@@ -15,6 +15,7 @@ from __future__ import annotations
 import ctypes
 import ctypes.util
 import logging
+import subprocess
 
 import gi
 
@@ -228,16 +229,25 @@ class IdleMonitor:
         self._poll_id: int | None = None
         self.available = False
 
+    def ensure(self) -> bool:
+        """Load the X connection on first use; returns True when available."""
+        if self._display is None and not self.available:
+            self._load()
+        return self.available
+
     def start(self) -> None:
-        if self.idle_seconds <= 0:
-            log.info("idle lock disabled (idle_minutes = 0)")
-            return
-        self._load()
+        self.ensure()
         if not self.available:
-            log.warning("idle lock unavailable: XScreenSaver extension not found")
+            if self.idle_seconds > 0:
+                log.warning(
+                    "idle lock unavailable: XScreenSaver extension not found"
+                )
             return
-        self._poll_id = GLib.timeout_add_seconds(5, self._poll)
-        log.info("idle lock after %d seconds", self.idle_seconds)
+        if self.idle_seconds > 0:
+            self._poll_id = GLib.timeout_add_seconds(5, self._poll)
+            log.info("idle lock after %d seconds", self.idle_seconds)
+        else:
+            log.info("idle lock disabled (idle_minutes = 0)")
 
     def _load(self) -> None:
         try:
@@ -406,3 +416,54 @@ class LogindWatcher:
                     pass
         self._subs.clear()
         self._conn = None
+
+
+class DpmsManager:
+    """Blanks the display (DPMS off) after a shorter idle period than the lock.
+
+    Uses the X connection of an :class:`IdleMonitor`; ``xset dpms force off``
+    turns the output off and any input wakes it again.
+    """
+
+    def __init__(self, idle_monitor: IdleMonitor, seconds: int) -> None:
+        self.idle = idle_monitor
+        self.seconds = int(seconds)
+        self._off = False
+        self._poll_id: int | None = None
+
+    def start(self) -> None:
+        if self.seconds <= 0:
+            return
+        if not self.idle.ensure():
+            log.info("DPMS blanking unavailable: XScreenSaver extension not found")
+            return
+        self._poll_id = GLib.timeout_add_seconds(5, self._poll)
+        log.info("display off after %d seconds idle (DPMS)", self.seconds)
+
+    def _poll(self) -> bool:
+        idle = self.idle.idle_ms()
+        if idle is None:
+            return True
+        threshold = self.seconds * 1000
+        if idle >= threshold and not self._off:
+            self._off = True
+            try:
+                subprocess.run(
+                    ["xset", "dpms", "force", "off"],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    timeout=3,
+                    check=False,
+                )
+                log.info("display off after %d s idle (DPMS)", self.seconds)
+            except Exception:
+                log.debug("xset dpms force off failed", exc_info=True)
+        elif idle < threshold and self._off:
+            self._off = False
+        return True
+
+    def stop(self) -> None:
+        if self._poll_id is not None:
+            GLib.source_remove(self._poll_id)
+            self._poll_id = None
+        self._off = False

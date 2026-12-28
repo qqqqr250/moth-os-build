@@ -34,6 +34,8 @@ class Panel(Gtk.Window):
         self.on_launcher = None
         # Set by the shell: locks the session with the built-in lock screen.
         self.on_lock = None
+        # Set by the shell once the notification centre exists.
+        self.notification_center = None
 
         self.set_name("panel")
         self.set_title("deshell panel")
@@ -94,6 +96,7 @@ class Panel(Gtk.Window):
                 if widget is None:
                     continue
                 widget.get_style_context().add_class("panel-module")
+                widget.module_name = name
                 box.pack_start(widget, False, False, 0)
                 self._modules.append(widget)
 

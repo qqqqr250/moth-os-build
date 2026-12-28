@@ -458,9 +458,35 @@ MOTH look and tools:
     global hotkey set (`Super+L`, `Super+Return`, `Super+E`, `Super+D`,
     `Print`, `XF86Audio*`, `XF86MonBrightness*`), all configurable in
     `[hotkeys]`; the launcher hotkey moved from `Hotkey` to `HotkeyManager`.
-  - `config.py`/`theme.py`: new `[lock]`, `[hotkeys]`, `[session]` sections
-    and `[desktop]` icon / `[theme]` XSETTINGS options, plus CSS for the lock
-    screen, OSD, desktop icons and menus.
+  - `notify_center.py` + `panel/modules/notify.py` + `dnd.py`: notification
+    history (click = default action, × = dismiss, Clear all), Do Not Disturb
+    flag (`~/.config/deshell/dnd`, `deshell --dnd`, `>dnd`) and the panel bell
+    with unread count / amber `DND` pill.
+  - `systemmon.py` + `panel/modules/system.py`: `/proc` and `/sys` probes
+    (CPU, load, network, temperature, uptime) and the panel `system` module
+    with a detail popup.
+  - `screenshot.py`: full screen, region selection overlay (`Shift+Print`) and
+    delayed capture (`Ctrl+Print`), saved to Pictures and copied to the
+    clipboard; `deshell --screenshot [--region] [--delay N]` for scripts.
+  - `windowops.py`: EWMH tiling (`_NET_MOVERESIZE_WINDOW`) for
+    `Super+Left/Right/Up/Down`, moving windows between desktops
+    (`Super+Shift+Left/Right`) and the workspace overview (`Super+W`).
+  - `clipboard.py`: clipboard history (owner-change tracking) and the
+    `Super+V` picker.
+  - `screensaver.py` (`DpmsManager`): turns the display off after
+    `[power] dpms_minutes` idle; `launcher.py`: recently used apps first,
+    category chips and the per-tile right-click menu (Launch / Hide);
+    `commands.py`: `>lock`, `>dnd`, `>shot` palette commands.
+  - `config.py`/`theme.py`: `[lock]`, `[hotkeys]`, `[session]`, `[power]`,
+    `[screenshot]` sections, `[desktop]` icon / `[theme]` XSETTINGS options,
+    notification history size and panel `modules_version = 4` (adds `system`
+    and `notify` once for older configs), plus CSS for the lock screen, OSD,
+    desktop icons/menus, notification centre, system popup, clipboard picker,
+    workspace overview and launcher category chips.
+  - `moth-settings`: new **Desktop** page (`pages.py` `DesktopPage`) for the
+    theme/XSETTINGS values, desktop icons, lock/DPMS times, autostart,
+    screenshot options and all hotkeys; `system.update_deshell_config` keeps
+    the new sections; Appearance no longer downgrades `modules_version`.
   - `__main__.py`: `deshell --lock` asks the running shell to lock through
     `org.freedesktop.ScreenSaver.Lock`.
   - Openbox: `/etc/xdg/moth/openbox/rc.xml` (MOTH theme, root right-click and

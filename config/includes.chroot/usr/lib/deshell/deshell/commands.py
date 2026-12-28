@@ -13,6 +13,7 @@ from dataclasses import dataclass
 
 MOTHCTL = "/usr/bin/mothctl"
 MOTH_SETTINGS = "/usr/bin/moth-settings"
+DESHELL = "/usr/bin/deshell"
 XTERM = "/usr/bin/xterm"
 XTERM_FONT = ("-fa", "Monospace", "-fs", "11")
 
@@ -100,11 +101,32 @@ COMMANDS: tuple[Command, ...] = (
         "presets",
         "preset rescue writer lan packages install",
     ),
+    Command(
+        "lock",
+        "Lock screen",
+        "Lock the session now (PAM password to unlock)",
+        "lock",
+        "lock screen session away",
+    ),
+    Command(
+        "dnd",
+        "Do Not Disturb",
+        "Silence notification toasts; notifications still go to the centre (dnd on|off|toggle)",
+        "dnd",
+        "notifications silence mute focus dnd",
+    ),
+    Command(
+        "shot",
+        "Screenshot",
+        "Save a screenshot to Pictures; add 'region' to select an area (shot [region])",
+        "shot",
+        "screenshot capture screen grab print region",
+    ),
 )
 
 HINT = (
     ">wifi  >ssh 30m|off  >ram  >status  >firewall  >persist  >cocoon  "
-    ">lamp  >dim  >presets"
+    ">lamp  >dim  >presets  >lock  >dnd  >shot"
 )
 
 
@@ -260,4 +282,20 @@ def argv_for(action: str, args: tuple[str, ...] | list[str] = ()) -> list[str] |
         if argv and argv[0] not in ("list", "ls"):
             return None
         return _xterm("MOTH presets", MOTHCTL, "preset", "list", hold=True)
+    if action == "lock":
+        if argv:
+            return None
+        return [DESHELL, "--lock"]
+    if action == "dnd":
+        if not argv:
+            return [DESHELL, "--dnd", "toggle"]
+        if len(argv) == 1 and argv[0] in ("on", "off", "toggle", "status"):
+            return [DESHELL, "--dnd", argv[0]]
+        return None
+    if action == "shot":
+        if not argv:
+            return [DESHELL, "--screenshot"]
+        if argv == ("region",):
+            return [DESHELL, "--screenshot", "--region"]
+        return None
     return None
