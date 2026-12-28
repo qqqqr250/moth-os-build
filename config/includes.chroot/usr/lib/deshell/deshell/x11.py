@@ -45,6 +45,36 @@ _lib.XFlush.argtypes = [Display]
 _lib.XFlush.restype = ctypes.c_int
 _lib.XSync.argtypes = [Display, ctypes.c_int]
 _lib.XSync.restype = ctypes.c_int
+_lib.XCreateSimpleWindow.argtypes = [
+    Display,
+    Window,
+    ctypes.c_int,
+    ctypes.c_int,
+    ctypes.c_uint,
+    ctypes.c_uint,
+    ctypes.c_uint,
+    ctypes.c_ulong,
+    ctypes.c_ulong,
+]
+_lib.XCreateSimpleWindow.restype = Window
+_lib.XDestroyWindow.argtypes = [Display, Window]
+_lib.XDestroyWindow.restype = ctypes.c_int
+_lib.XSetSelectionOwner.argtypes = [Display, Atom, Window, ctypes.c_ulong]
+_lib.XSetSelectionOwner.restype = ctypes.c_int
+_lib.XGetSelectionOwner.argtypes = [Display, Atom]
+_lib.XGetSelectionOwner.restype = Window
+_lib.XGrabKeyboard.argtypes = [
+    Display,
+    Window,
+    ctypes.c_int,
+    ctypes.c_int,
+    ctypes.c_int,
+    ctypes.c_ulong,
+    ctypes.c_ulong,
+]
+_lib.XGrabKeyboard.restype = ctypes.c_int
+_lib.XUngrabKeyboard.argtypes = [Display, ctypes.c_ulong]
+_lib.XUngrabKeyboard.restype = ctypes.c_int
 
 
 class X11Error(RuntimeError):
@@ -127,6 +157,26 @@ class X11:
         self.set_cardinals(window, "_NET_WM_STRUT", [left, right, top, bottom])
 
     # -- lifecycle -----------------------------------------------------
+
+    def create_window(self, width: int = 1, height: int = 1) -> int:
+        """Create a tiny unmapped window (used as an XSETTINGS owner)."""
+        window = _lib.XCreateSimpleWindow(
+            self.display, self.root, 0, 0, max(1, width), max(1, height), 0, 0, 0
+        )
+        if not window:
+            raise X11Error("XCreateSimpleWindow failed")
+        return window
+
+    def destroy_window(self, window: int) -> None:
+        if window:
+            _lib.XDestroyWindow(self.display, window)
+
+    def set_selection_owner(self, selection: str, window: int, time: int = 0) -> None:
+        _lib.XSetSelectionOwner(self.display, self.atom(selection), window, time)
+        _lib.XFlush(self.display)
+
+    def selection_owner(self, selection: str) -> int:
+        return _lib.XGetSelectionOwner(self.display, self.atom(selection))
 
     def flush(self) -> None:
         _lib.XFlush(self.display)

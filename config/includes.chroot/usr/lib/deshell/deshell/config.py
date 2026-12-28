@@ -45,6 +45,12 @@ class ThemeConfig:
     border: str = "rgba(255, 180, 84, 0.16)"
     font_family: str = "Sans"
     font_size: str = "10.5pt"
+    # XSETTINGS values applied to every GTK application in the session, so
+    # the desktop and the apps share one dark theme, icon set and font.
+    gtk_theme: str = "Adwaita"
+    prefer_dark: bool = True
+    icon_theme: str = "Adwaita"
+    gtk_font: str = "Sans 10"
 
 
 @dataclass
@@ -59,6 +65,38 @@ class DesktopConfig:
     wallpaper: str = ""  # empty means the generated gradient
     top_color: str = "#151821"
     bottom_color: str = "#07080c"
+    # Icons on the desktop: the Desktop folder plus Home and Trash.
+    icons: bool = True
+    icon_size: int = 48
+    show_home: bool = True
+    show_trash: bool = True
+
+
+@dataclass
+class LockConfig:
+    enabled: bool = True
+    idle_minutes: int = 10  # 0 disables locking after idle time
+    show_clock: bool = True
+
+
+@dataclass
+class HotkeysConfig:
+    # Empty string disables a binding.
+    lock: str = "<Super>l"
+    terminal: str = "<Super>Return"
+    files: str = "<Super>e"
+    show_desktop: str = "<Super>d"
+    screenshot: str = "Print"
+    volume_up: str = "<XF86AudioRaiseVolume>"
+    volume_down: str = "<XF86AudioLowerVolume>"
+    mute: str = "<XF86AudioMute>"
+    brightness_up: str = "<XF86MonBrightnessUp>"
+    brightness_down: str = "<XF86MonBrightnessDown>"
+
+
+@dataclass
+class SessionConfig:
+    autostart: bool = True  # launch XDG autostart applications
 
 
 @dataclass
@@ -74,6 +112,9 @@ class ShellConfig:
     theme: ThemeConfig = field(default_factory=ThemeConfig)
     launcher: LauncherConfig = field(default_factory=LauncherConfig)
     desktop: DesktopConfig = field(default_factory=DesktopConfig)
+    lock: LockConfig = field(default_factory=LockConfig)
+    hotkeys: HotkeysConfig = field(default_factory=HotkeysConfig)
+    session: SessionConfig = field(default_factory=SessionConfig)
     notifications: NotificationsConfig = field(
         default_factory=NotificationsConfig
     )
@@ -100,6 +141,11 @@ muted = "#8b93a7"
 border = "rgba(255, 180, 84, 0.16)"
 font_family = "Sans"
 font_size = "10.5pt"
+# Applied to GTK applications through XSETTINGS.
+gtk_theme = "Adwaita"
+prefer_dark = true
+icon_theme = "Adwaita"
+gtk_font = "Sans 10"
 
 [launcher]
 hotkey = "<Super>space"
@@ -111,6 +157,31 @@ height = 520
 wallpaper = ""
 top_color = "#151821"
 bottom_color = "#07080c"
+icons = true
+icon_size = 48
+show_home = true
+show_trash = true
+
+[lock]
+enabled = true
+idle_minutes = 10     # lock after this many idle minutes; 0 disables
+show_clock = true
+
+[hotkeys]
+# Empty string disables a binding.
+lock = "<Super>l"
+terminal = "<Super>Return"
+files = "<Super>e"
+show_desktop = "<Super>d"
+screenshot = "Print"
+volume_up = "<XF86AudioRaiseVolume>"
+volume_down = "<XF86AudioLowerVolume>"
+mute = "<XF86AudioMute>"
+brightness_up = "<XF86MonBrightnessUp>"
+brightness_down = "<XF86MonBrightnessDown>"
+
+[session]
+autostart = true
 
 [notifications]
 enabled = true
@@ -142,6 +213,8 @@ def _validate(cfg: ShellConfig) -> None:
     panel.margin = max(0, int(panel.margin))
     cfg.launcher.width = max(360, int(cfg.launcher.width))
     cfg.launcher.height = max(240, int(cfg.launcher.height))
+    cfg.desktop.icon_size = max(24, min(128, int(cfg.desktop.icon_size)))
+    cfg.lock.idle_minutes = max(0, int(cfg.lock.idle_minutes))
     cfg.notifications.timeout = max(0, int(cfg.notifications.timeout))
     cfg.notifications.max_visible = max(1, int(cfg.notifications.max_visible))
 

@@ -378,6 +378,190 @@ CSS_TEMPLATE = """\
 #dim-button.dim-on:hover {{
     background-color: {accent};
 }}
+
+/* Lock screen: one fullscreen window per monitor. */
+#lockscreen {{
+    background-color: transparent;
+}}
+
+.lock-surface {{
+    background-image: linear-gradient(180deg, #151821 0%, #07080c 100%);
+}}
+
+.lock-card {{
+    padding: 28px 34px;
+    border-radius: 12px;
+    background-color: rgba(10, 11, 15, 0.72);
+    border: 1px solid {accent_dim};
+}}
+
+.lock-brand {{
+    font-family: "DejaVu Sans Mono";
+    font-size: 10pt;
+    color: {accent};
+}}
+
+.lock-clock {{
+    font-family: "DejaVu Sans Mono";
+    font-size: 44pt;
+    font-weight: 300;
+    color: {foreground};
+}}
+
+.lock-date {{
+    font-size: 12pt;
+    color: {muted};
+}}
+
+.lock-avatar {{
+    color: {muted};
+}}
+
+.lock-user {{
+    font-size: 11pt;
+    color: {foreground};
+}}
+
+.lock-entry {{
+    background-color: rgba(255, 255, 255, 0.06);
+    background-image: none;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 6px;
+    padding: 8px 10px;
+    color: {foreground};
+    caret-color: {accent};
+    min-height: 0;
+}}
+
+.lock-entry:focus {{
+    border-color: {accent};
+}}
+
+.lock-button {{
+    background-image: none;
+    background-color: {accent};
+    border: none;
+    border-radius: 6px;
+    padding: 8px 18px;
+    color: #0e1016;
+    font-weight: 600;
+    min-height: 0;
+}}
+
+.lock-button:hover {{
+    background-color: #ffc470;
+}}
+
+.lock-button:disabled {{
+    background-color: {accent_dim};
+}}
+
+.lock-error {{
+    color: #f7768e;
+    font-size: 9.5pt;
+}}
+
+.lock-hint {{
+    color: {muted};
+    font-size: 9pt;
+}}
+
+/* On-screen display for volume and brightness keys. */
+#osd {{
+    background-color: transparent;
+}}
+
+.osd-card {{
+    background-color: #0f1117;
+    border: 1px solid {accent_dim};
+    border-radius: 10px;
+    padding: 12px 16px;
+}}
+
+.osd-label {{
+    font-family: "DejaVu Sans Mono";
+    font-size: 10pt;
+    color: {foreground};
+}}
+
+.osd-card progressbar trough {{
+    background-color: rgba(255, 255, 255, 0.14);
+    border: none;
+    border-radius: 4px;
+    min-height: 6px;
+}}
+
+.osd-card progressbar progress {{
+    background-color: {accent};
+    border: none;
+    border-radius: 4px;
+    min-height: 6px;
+}}
+
+/* Desktop icons. */
+.desktop-icon {{
+    background-image: none;
+    background-color: transparent;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    box-shadow: none;
+    text-shadow: none;
+    padding: 6px 4px;
+    min-width: 0;
+    min-height: 0;
+}}
+
+.desktop-icon:hover {{
+    background-color: rgba(255, 255, 255, 0.07);
+}}
+
+.desktop-icon.selected {{
+    background-color: {accent_soft};
+    border-color: {accent_dim};
+}}
+
+.desktop-icon-label {{
+    color: {foreground};
+    font-size: 9pt;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+}}
+
+.desktop-icon-label.selected {{
+    color: #ffffff;
+}}
+
+/* Desktop right-click menu. */
+menu.desktop-menu {{
+    background-color: #0f1117;
+    border: 1px solid {accent_dim};
+    border-radius: 6px;
+    padding: 4px;
+    color: {foreground};
+}}
+
+menu.desktop-menu menuitem {{
+    padding: 6px 12px;
+    border-radius: 4px;
+    min-height: 0;
+}}
+
+menu.desktop-menu menuitem:hover {{
+    background-color: rgba(255, 255, 255, 0.08);
+}}
+
+menu.desktop-menu menuitem:disabled {{
+    color: {muted};
+}}
+
+menu.desktop-menu separator {{
+    background-color: rgba(255, 255, 255, 0.08);
+    margin: 4px 2px;
+    min-height: 1px;
+}}
+
+menu.desktop-menu arrow {{
+    color: {muted};
+}}
 """
 
 

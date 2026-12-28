@@ -434,6 +434,42 @@ MOTH look and tools:
   `deshell/desktop.py`): default palette is the night/charcoal backdrop,
   moon-white `#e6e8ee` foreground and amber `#ffb454` accent; configs older
   than `modules_version = 3` gain the `dim` module after `memory` once.
+- **Desktop environment features** (new modules under `deshell/`):
+  - `lock.py` + `pam.py`: fullscreen lock screen on every monitor with clock,
+    PAM (`login` service) password check in a worker thread, keyboard/pointer
+    grab that also blocks WM shortcuts, notification suppression while locked.
+  - `screensaver.py`: owns `org.freedesktop.ScreenSaver` on the session bus
+    (`Lock`, `GetActive`, `Inhibit`/`UnInhibit`), XScreenSaver-extension idle
+    monitor (`libxss1`) for `lock.idle_minutes`, and a logind watcher that
+    locks on the session `Lock` signal and before `PrepareForSleep`.
+  - `xsettings.py`: minimal XSETTINGS manager (`_XSETTINGS_S0`) publishing
+    `Net/ThemeName`, `Gtk/ApplicationPreferDarkTheme`, `Net/IconThemeName` and
+    `Gtk/FontName` so every GTK app uses the dark MOTH look.
+  - `autostart.py`: XDG autostart (`/etc/xdg/autostart`, `~/.config/autostart`)
+    with `Hidden`/`OnlyShowIn`/`NotShowIn`/`TryExec`/delay handling, user
+    overrides and Exec field-code expansion; `lxpolkit.desktop` is skipped
+    because xinitrc starts it for deshell.
+  - `desktop_icons.py` + `trash.py`: desktop icons (Home, Trash, `~/Desktop`
+    contents with a `Gio.FileMonitor`), double-click activation, *Open With…*,
+    *Rename…*, *Move to Trash* (freedesktop trash spec, no gio binary needed),
+    *Properties*, *New Folder*, and the right-click desktop menu.
+  - `osd.py`, `actions.py`, `hotkeys.py` (`HotkeyManager`): volume/brightness
+    OSD, screenshot to `~/Pictures`, show-desktop toggle via libwnck, and the
+    global hotkey set (`Super+L`, `Super+Return`, `Super+E`, `Super+D`,
+    `Print`, `XF86Audio*`, `XF86MonBrightness*`), all configurable in
+    `[hotkeys]`; the launcher hotkey moved from `Hotkey` to `HotkeyManager`.
+  - `config.py`/`theme.py`: new `[lock]`, `[hotkeys]`, `[session]` sections
+    and `[desktop]` icon / `[theme]` XSETTINGS options, plus CSS for the lock
+    screen, OSD, desktop icons and menus.
+  - `__main__.py`: `deshell --lock` asks the running shell to lock through
+    `org.freedesktop.ScreenSaver.Lock`.
+  - Openbox: `/etc/xdg/moth/openbox/rc.xml` (MOTH theme, root right-click and
+    scrot/Konqueror bindings removed, keybindings deshell owns removed),
+    `/etc/xdg/moth/openbox/menu.xml` fallback, `/usr/share/themes/MOTH`
+    Openbox theme; `xinitrc` starts `openbox --config-file` with it.
+  - Packaging: new files are part of `moth-desktop` (`etc/xdg/moth/openbox`
+    as conffiles, `usr/share/themes/MOTH`, `libxss1` dependency and package
+    list entry).
 - Login shells and the MOTD use the matching `MOTH OS // 13` style
   (`/etc/profile.d/moth-prompt.sh`, `/usr/lib/moth/write-live-motd`).
 

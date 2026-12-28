@@ -129,6 +129,8 @@ xserver-xorg-legacy
 xinit
 x11-xserver-utils
 x11-utils
+# XScreenSaver extension: deshell idle detection for the lock screen
+libxss1
 xterm
 openbox
 menu

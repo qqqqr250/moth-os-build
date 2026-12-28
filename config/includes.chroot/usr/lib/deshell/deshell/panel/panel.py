@@ -32,6 +32,8 @@ class Panel(Gtk.Window):
         self._modules: list[Gtk.Widget] = []
         # Set by the shell once the launcher surface exists.
         self.on_launcher = None
+        # Set by the shell: locks the session with the built-in lock screen.
+        self.on_lock = None
 
         self.set_name("panel")
         self.set_title("deshell panel")

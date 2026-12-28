@@ -37,6 +37,7 @@ def _pick_icon(*candidates: str) -> str:
 class PowerButton(Gtk.Button):
     def __init__(self, panel) -> None:
         super().__init__()
+        self._panel = panel
         self.get_style_context().add_class("panel-button")
         self.set_name("power-button")
         self.set_can_focus(False)
@@ -99,7 +100,11 @@ class PowerButton(Gtk.Button):
     # -- actions -------------------------------------------------------
 
     def _lock(self) -> None:
-        self.manager.lock()
+        handler = getattr(self._panel, "on_lock", None)
+        if handler is not None:
+            handler()
+        else:
+            self.manager.lock()
 
     def _log_out(self) -> None:
         self._confirm(

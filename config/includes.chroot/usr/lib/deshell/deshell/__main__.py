@@ -13,14 +13,47 @@ from .config import DEFAULT_PATH, load_config
 log = logging.getLogger(__name__)
 
 
+def request_lock() -> int:
+    """Ask the running shell to lock the session through ScreenSaver.Lock."""
+    try:
+        import gi
+
+        gi.require_version("Gio", "2.0")
+        from gi.repository import Gio
+
+        connection = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+        connection.call_sync(
+            "org.freedesktop.ScreenSaver",
+            "/org/freedesktop/ScreenSaver",
+            "org.freedesktop.ScreenSaver",
+            "Lock",
+            None,
+            None,
+            Gio.DBusCallFlags.NONE,
+            1500,
+            None,
+        )
+        return 0
+    except Exception as exc:
+        print(f"deshell: cannot lock the screen: {exc}", file=sys.stderr)
+        return 1
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        prog="deshell", description="A small GTK3 desktop shell for X11."
+        prog="deshell",
+        description="A small GTK3 desktop environment for X11 (panel, launcher, "
+        "lock screen, desktop icons, notifications and session services).",
     )
     parser.add_argument(
         "--config",
         default=None,
         help=f"config file to load (default: {DEFAULT_PATH})",
+    )
+    parser.add_argument(
+        "--lock",
+        action="store_true",
+        help="lock the running session and exit",
     )
     parser.add_argument(
         "--debug", action="store_true", help="enable verbose logging"
@@ -34,6 +67,9 @@ def main(argv: list[str] | None = None) -> int:
         level=logging.DEBUG if args.debug else logging.INFO,
         format="%(levelname)s %(name)s: %(message)s",
     )
+
+    if args.lock:
+        return request_lock()
 
     cfg = load_config(args.config)
     try:

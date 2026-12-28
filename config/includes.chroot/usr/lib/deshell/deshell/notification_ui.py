@@ -207,10 +207,27 @@ class NotificationStack:
         self.bottom_offset = max(0, bottom_offset)
         self.on_dismiss = None  # Callable[[int, int], None]
         self.on_action = None  # Callable[[int, str], None]
+        # While the screen is locked no notification content is shown; new
+        # notifications are closed at once so nothing pops up over the lock.
+        self.suppressed = False
         self._toasts: dict[int, Toast] = {}
         self._order: list[int] = []
 
+    def set_suppressed(self, suppressed: bool) -> None:
+        self.suppressed = bool(suppressed)
+        if self.suppressed:
+            for nid in list(self._order):
+                toast = self._toasts.get(nid)
+                if toast is not None:
+                    toast.cancel()
+            self._toasts.clear()
+            self._order.clear()
+
     def show(self, notification: Notification) -> None:
+        if self.suppressed:
+            if self.on_dismiss is not None:
+                self.on_dismiss(notification.id, REASON_EXPIRED)
+            return
         existing = self._toasts.get(notification.id)
         if existing is not None:
             existing.cancel()

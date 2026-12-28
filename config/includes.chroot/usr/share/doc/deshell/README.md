@@ -3,9 +3,10 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Latest release](https://img.shields.io/github/v/release/qqqqr250/deshell)](https://github.com/qqqqr250/deshell/releases/latest)
 
-deshell is a small **desktop shell for X11**. It adds a panel, application
-launcher, notifications, system controls and a system tray on top of an
-existing window manager.
+deshell is a small **desktop environment for X11**. It provides the panel,
+application launcher, desktop icons and desktop menu, lock screen,
+notifications, system controls, a system tray, global hotkeys, OSD, XDG
+autostart and an XSETTINGS manager on top of an existing window manager.
 
 It is **not** a window manager. It runs next to Xfwm4, Mutter, i3, Openbox or
 another WM and only needs an X11 session.
@@ -22,6 +23,9 @@ another WM and only needs an X11 session.
 | **Notifications** | `org.freedesktop.Notifications` with actions, markup and urgency |
 | **Tray** | XEmbed, works with nm-applet and blueman |
 | **Wallpaper** | An image or a generated gradient |
+| **Desktop** | Home, Trash and `~/Desktop` icons; right-click desktop menu; Open With, Rename, Trash, Properties |
+| **Lock screen** | Fullscreen PAM lock on every monitor; idle lock, lock on suspend, `ScreenSaver` D-Bus service |
+| **Session** | XDG autostart, XSETTINGS theme for GTK apps, `Super+L`/`Super+Return`/`Super+E`/`Super+D`/`Print` and media-key hotkeys, volume/brightness OSD, screenshots |
 
 Python 3 + GTK3, configured with one TOML file.
 
@@ -64,6 +68,9 @@ An **X11** session (Wayland is not supported) and:
 - Python 3.11+
 - GTK 3 with PyGObject (`python3-gi`, `gir1.2-gtk-3.0`)
 - libwnck 3 (`gir1.2-wnck-3.0`)
+- libpam (`libpam0g`) for the lock screen; libXss (`libxss1`) for idle locking
+- `xterm`, `pcmanfm`, `moth-settings` and `pactl`/`xrandr` for the desktop
+  actions (missing tools are skipped)
 
 The installer checks these and names the packages to install if missing.
 
@@ -86,9 +93,12 @@ Settings live in `~/.config/deshell/config.toml`, created on first run.
 | Section | Controls |
 |---|---|
 | `[panel]` | Position, height, margin and which modules go left/center/right |
-| `[theme]` | Accent colour, background, text colours and font |
+| `[theme]` | Accent colour, background, text colours, font, and the GTK theme / dark preference / icon theme / font published through XSETTINGS |
 | `[launcher]` | Global hotkey and window size |
-| `[desktop]` | Wallpaper image, or the gradient's top/bottom colours |
+| `[desktop]` | Wallpaper image or gradient colours; icons, icon size, Home and Trash toggles |
+| `[lock]` | Lock screen on/off, idle minutes (0 disables), clock |
+| `[hotkeys]` | Global shortcuts: lock, terminal, files, show desktop, screenshot, volume and brightness keys (empty string disables) |
+| `[session]` | `autostart` to launch XDG autostart applications |
 | `[notifications]` | Timeout and maximum number of visible toasts |
 
 ## License

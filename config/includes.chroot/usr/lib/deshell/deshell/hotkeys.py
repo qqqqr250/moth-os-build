@@ -190,3 +190,100 @@ class Hotkey:
         except Exception:
             log.exception("hotkey callback failed")
         return False
+
+
+class HotkeyManager:
+    """Grab several global accelerators on one X connection.
+
+    ``bindings`` is a list of ``(name, accelerator, callback)``. One worker
+    thread owns the Xlib connection, grabs every accelerator (including the
+    Caps Lock / Num Lock variants) and dispatches matching KeyPress events
+    onto the GLib main loop. A failed grab (usually because the window manager
+    or another shell already owns that combination) is logged and skipped.
+    """
+
+    def __init__(self, bindings: list[tuple[str, str, object]]) -> None:
+        self.bindings = list(bindings)
+        self._thread: threading.Thread | None = None
+        self._display = None
+
+    def start(self) -> None:
+        self._thread = threading.Thread(
+            target=self._run, name="deshell-hotkeys", daemon=True
+        )
+        self._thread.start()
+
+    def _run(self) -> None:
+        display = _lib.XOpenDisplay(None)
+        if not display:
+            log.error("hotkeys: cannot open display")
+            return
+        self._display = display
+        root = _lib.XDefaultRootWindow(display)
+
+        failures: list[bool] = []
+
+        def _on_error(_display, _event):
+            failures.append(True)
+            return 0
+
+        handler = ctypes.CFUNCTYPE(ctypes.c_int, Display, ctypes.c_void_p)(_on_error)
+        by_keycode: dict[int, tuple[str, object]] = {}
+        lock_combos = [0, 1 << 1, 1 << 4, (1 << 1) | (1 << 4)]
+        grabbed: list[str] = []
+
+        previous = _lib.XSetErrorHandler(ctypes.cast(handler, ctypes.c_void_p))
+        try:
+            for name, accelerator, callback in self.bindings:
+                if not accelerator:
+                    continue
+                try:
+                    modifiers, key = parse_accelerator(accelerator)
+                except ValueError as exc:
+                    log.error("hotkey %s: invalid accelerator %r: %s", name, accelerator, exc)
+                    continue
+                keysym = _lib.XStringToKeysym(key.encode())
+                keycode = int(_lib.XKeysymToKeycode(display, keysym))
+                if not keycode:
+                    log.error("hotkey %s: unknown key %r", name, key)
+                    continue
+                by_keycode[keycode] = (name, callback)
+                grabbed.append(f"{name}={accelerator}")
+                for extra in lock_combos:
+                    _lib.XGrabKey(
+                        display,
+                        keycode,
+                        modifiers | extra,
+                        root,
+                        False,
+                        GrabModeAsync,
+                        GrabModeAsync,
+                    )
+            _lib.XSync(display, False)
+        finally:
+            _lib.XSetErrorHandler(previous)
+
+        if failures:
+            log.warning(
+                "%d hotkey grab(s) failed: the combination is already grabbed by another client",
+                len(failures),
+            )
+        if grabbed:
+            log.info("hotkeys ready: %s", ", ".join(grabbed))
+
+        _lib.XSelectInput(display, root, KeyPressMask)
+
+        event = _XEvent()
+        while True:
+            _lib.XNextEvent(display, ctypes.byref(event))
+            if event.type == KeyPress:
+                entry = by_keycode.get(int(event.xkey.keycode))
+                if entry is not None:
+                    GLib.idle_add(self._fire, *entry)
+
+    def _fire(self, name: str, callback) -> bool:
+        try:
+            callback()
+        except Exception:
+            log.exception("hotkey %s callback failed", name)
+        return False

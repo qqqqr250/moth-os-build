@@ -1,9 +1,10 @@
-"""Desktop surface: the wallpaper layer that sits behind every window.
+"""Desktop surface: the wallpaper layer, desktop icons and the desktop menu.
 
 A DESKTOP-type window is the EWMH-sanctioned way to own the background; the
 window manager keeps it below normal windows and on every workspace. We paint
 it ourselves with Cairo so a wallpaper image and the generated gradient share
-one code path.
+one code path. When icons are enabled the window also hosts the icon grid
+(see :mod:`desktop_icons`) and its right-click menu.
 """
 
 from __future__ import annotations
@@ -26,9 +27,18 @@ log = logging.getLogger(__name__)
 
 
 class Desktop(Gtk.Window):
-    def __init__(self, cfg: DesktopConfig, theme: ThemeConfig) -> None:
+    def __init__(
+        self,
+        cfg: DesktopConfig,
+        theme: ThemeConfig,
+        actions=None,
+        top_offset: int = 0,
+        bottom_offset: int = 0,
+    ) -> None:
         super().__init__(type=Gtk.WindowType.TOPLEVEL)
         self.cfg = cfg
+        self.actions = actions
+        self.icons = None
         self._accent = tuple(c / 255.0 for c in parse_colour(theme.accent))
         self._top = tuple(c / 255.0 for c in parse_colour(cfg.top_color, (21, 24, 33)))
         self._bottom = tuple(
@@ -47,12 +57,54 @@ class Desktop(Gtk.Window):
         self.set_focus_on_map(False)
         self.set_keep_below(True)
         self.set_app_paintable(True)
+        self.add_events(
+            Gdk.EventMask.BUTTON_PRESS_MASK
+            | Gdk.EventMask.BUTTON_RELEASE_MASK
+            | Gdk.EventMask.POINTER_MOTION_MASK
+        )
 
         self.connect("draw", self._on_draw)
+        self.connect("button-press-event", self._on_button_press)
+        self.connect("size-allocate", self._on_size_allocate)
         screen = self.get_screen()
         screen.connect("monitors-changed", self._on_monitors_changed)
+
+        # The icons widget also owns the desktop right-click menu, so it is
+        # created even when icons are switched off (icons = false).
+        if actions is not None:
+            from .desktop_icons import DesktopIcons
+
+            try:
+                self.icons = DesktopIcons(
+                    cfg,
+                    theme,
+                    actions,
+                    self,
+                    top_offset=top_offset,
+                    bottom_offset=bottom_offset,
+                )
+                self.add(self.icons)
+            except Exception:
+                log.exception("could not build the desktop icons")
+                self.icons = None
+
         self.stick()
         self._place()
+
+    # -- events --------------------------------------------------------
+
+    def _on_button_press(self, _window, event) -> bool:
+        if self.icons is not None:
+            return self.icons.handle_desktop_button(event)
+        return False
+
+    def _on_size_allocate(self, _window, alloc) -> None:
+        if self.icons is not None:
+            self.icons.relayout(alloc.width, alloc.height)
+
+    def shutdown(self) -> None:
+        if self.icons is not None:
+            self.icons.shutdown()
 
     # -- setup ---------------------------------------------------------
 

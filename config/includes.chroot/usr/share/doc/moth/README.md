@@ -59,9 +59,11 @@ tty1 login/autologin. The Yami wizard is also keyboard-navigable: Tab and
 Shift+Tab move between steps, Enter advances or confirms, and Esc asks before
 leaving.
 
-`Super+Space` opens the deshell launcher, right-clicking the desktop opens the
-Openbox menu. Programs found in the launcher include Terminal, PCManFM and, on
-the live medium, "Install MOTH OS to disk". Log out by closing deshell, or
+`Super+Space` opens the deshell launcher, and right-clicking the desktop opens
+deshell's own desktop menu (Terminal, Files, Applications, New Folder,
+wallpaper/display settings, Lock Screen and the power actions). Programs found
+in the launcher include Terminal, PCManFM and, on the live medium, "Install
+MOTH OS to disk". Log out from the panel power menu or the desktop menu, or
 switch back to a text console with Ctrl+Alt+F2.
 
 The panel uses the MOTH palette: charcoal night backdrop, moon-white text and
@@ -70,6 +72,50 @@ RAM and the zram compression ratio (amber below 20% available memory, red
 below 10%; earlyoom acts at 5%). Click it for the breakdown, the top memory
 processes and a **Free Page Cache** button. Next to it, the **dim** pill is the
 Dim / Low-Power toggle.
+
+### Desktop environment (deshell)
+
+deshell is a complete desktop environment on top of Openbox (which provides
+the window manager: window frames, Alt+Tab, workspaces):
+
+- **Desktop icons** — Home, Trash and the files and folders in `~/Desktop`
+  are shown on the wallpaper. Double-click a folder to open it in PCManFM, a
+  file with its default application (or choose *Open With…*), Trash in
+  PCManFM's trash view. Right-click an icon for *Open*, *Open With…*,
+  *Rename…*, *Move to Trash* and *Properties*; right-click empty desktop
+  space for the desktop menu. The folder is watched, so new files appear at
+  once. Turn icons off with `icons = false` in `[desktop]`.
+- **Lock screen** — `Super+L`, the power menu's *Lock*, `deshell --lock`,
+  `loginctl lock-session` and the lock key on a laptop all cover every monitor
+  with the MOTH lock screen. The password is checked through PAM (the `login`
+  service) in the background; notifications are suppressed while locked.
+  After `idle_minutes` (default 10, `0` disables) without input the session
+  locks by itself, and it locks before the machine suspends. Applications can
+  hold an idle-lock inhibitor through the standard
+  `org.freedesktop.ScreenSaver` D-Bus service (for example while playing a
+  video).
+- **Global hotkeys** — `Super+Space` launcher, `Super+L` lock, `Super+Return`
+  terminal, `Super+E` files, `Super+D` show desktop, `Print` screenshot (saved
+  to `~/Pictures` with an on-screen confirmation), the volume keys
+  (`XF86AudioRaiseVolume`, `XF86AudioLowerVolume`, `XF86AudioMute`) with a
+  volume OSD, and the brightness keys (`XF86MonBrightnessUp/Down`) with a
+  brightness OSD. Every binding can be changed or disabled in `[hotkeys]` in
+  `~/.config/deshell/config.toml`.
+- **Autostart** — XDG autostart applications from `/etc/xdg/autostart` and
+  `~/.config/autostart` are started with the session (`Hidden`, `OnlyShowIn`,
+  `NotShowIn`, `TryExec`, delays and user overrides are honoured). Turn it off
+  with `autostart = false` in `[session]`.
+- **Theme for all GTK apps** — deshell is the session's XSETTINGS manager and
+  publishes the dark Adwaita theme, icon theme and font to every GTK
+  application, so PCManFM, Settings and the Store match the desktop.
+- **Openbox theme** — the window decorations use the MOTH Openbox theme
+  (charcoal titlebars, amber buttons, dark menus) from
+  `/etc/xdg/moth/openbox/rc.xml` and `/usr/share/themes/MOTH`; the desktop
+  right-click is handled by deshell, not by an Openbox root menu.
+
+The power menu and desktop menu use the same MOTH palette and confirmation
+dialogs; the desktop menu's *Change Wallpaper…* and *Display Settings…* open
+the matching page in MOTH OS Settings.
 
 ### Dim / Low-Power mode
 

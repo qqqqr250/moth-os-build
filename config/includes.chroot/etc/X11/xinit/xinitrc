@@ -144,12 +144,20 @@ case "$DESKTOP" in
     deshell)
         export XDG_CURRENT_DESKTOP=deshell
         export XDG_SESSION_DESKTOP=deshell
+        export DESKTOP_SESSION=deshell
         # Plain dark root while deshell draws its wallpaper.
         xsetroot -solid '#0b0d10' 2>/dev/null || true
 
         # Openbox provides the window manager features deshell expects (EWMH,
-        # workspaces, task list); deshell itself draws panel, launcher and tray.
-        openbox &
+        # workspaces, task list); deshell itself draws the panel, launcher,
+        # desktop icons, lock screen, notifications and session services.
+        # The MOTH Openbox configuration uses the matching dark theme and
+        # leaves the desktop right-click to deshell's own menu.
+        if [ -r /etc/xdg/moth/openbox/rc.xml ]; then
+            openbox --config-file /etc/xdg/moth/openbox/rc.xml &
+        else
+            openbox &
+        fi
 
         # deshell must not map its windows before Openbox owns the screen: a
         # panel created during the WM's startup scan stays unmapped forever.
