@@ -63,6 +63,21 @@ trap cleanup EXIT
 echo "==> Bootstrapping Debian $SUITE ($ARCH) for sway 1.7" >&2
 debootstrap --variant=minbase --arch="$ARCH" "$SUITE" "$CHROOT" "$MIRROR" >/dev/null
 
+# debootstrap copies the host's resolver into the chroot. On CI runners that
+# is a local stub (127.0.0.53) which stops answering under the apt burst, and
+# "apt-get source sway" then dies with "Temporary failure resolving
+# 'deb.debian.org'". Use the host's real nameservers plus public fallbacks,
+# like the main build chroot does.
+{
+    if [ -r /etc/resolv.conf ]; then
+        grep -E '^[[:space:]]*nameserver' /etc/resolv.conf |
+            grep -vE '127\.0\.0\.53|::1' || true
+    fi
+    echo "nameserver 1.1.1.1"
+    echo "nameserver 9.9.9.9"
+    echo "options timeout:3 attempts:3"
+} > "$CHROOT/etc/resolv.conf"
+
 cat > "$CHROOT/etc/apt/sources.list" <<EOF
 deb $MIRROR $SUITE main
 deb $MIRROR $SUITE-updates main
@@ -71,20 +86,31 @@ deb-src $MIRROR $SUITE main
 deb-src $SEC_MIRROR $SUITE-security main
 EOF
 
-chroot "$CHROOT" env DEBIAN_FRONTEND=noninteractive \
-    apt-get update >/dev/null
-chroot "$CHROOT" env DEBIAN_FRONTEND=noninteractive \
-    apt-get install -y --no-install-recommends \
+chroot_apt() {
+    local tries=3
+    until chroot "$CHROOT" env DEBIAN_FRONTEND=noninteractive "$@"; do
+        tries=$((tries - 1))
+        [ "$tries" -gt 0 ] || return 1
+        echo "WARNING: apt failed, retrying in 5s: $*" >&2
+        sleep 5
+    done
+}
+
+chroot_apt apt-get update >/dev/null
+chroot_apt apt-get install -y --no-install-recommends \
     build-essential ca-certificates debhelper devscripts dpkg-dev patch >/dev/null
-chroot "$CHROOT" env DEBIAN_FRONTEND=noninteractive \
-    apt-get build-dep -y sway >/dev/null
+chroot_apt apt-get build-dep -y sway >/dev/null
 
 cp "$PATCH" "$CHROOT/tmp/sway-moth.patch"
 cat > "$CHROOT/tmp/build-sway-deb.sh" <<'EOF'
 #!/bin/sh
 set -e
 cd /tmp
-apt-get source sway
+if ! apt-get source sway; then
+    echo "apt-get source failed, retrying in 5s" >&2
+    sleep 5
+    apt-get source sway
+fi
 cd sway-1.7
 patch -p1 < /tmp/sway-moth.patch
 dch --newversion "1.7-6+moth1" --distribution bookworm \
