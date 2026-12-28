@@ -1,0 +1,38 @@
+Description: Keep newer layer-shell surfaces above older ones
+ sway 1.7 prepends each new layer surface to its output layer list, but both
+ rendering (output_layer_for_each_surface) and pointer hit-testing
+ (layer_surface_at) treat the oldest entry as the topmost surface. Yami's
+ shell creates a fullscreen dim layer surface and then its modal surface in
+ the same layer, expecting the modal to be on top. On bookworm's sway 1.7
+ the dim surface is drawn above the modal and receives every click, so the
+ first-run wizard and settings cannot be used with the mouse.
+ Append new layer surfaces instead of prepending them so later surfaces are
+ drawn last and hit-tested first, as modern sway does.
+Author: MOTH OS <olddeb@users.noreply.github.com>
+Forwarded: not-needed
+Last-Update: 2026-12-28
+---
+--- a/sway/desktop/layer_shell.c
++++ b/sway/desktop/layer_shell.c
+@@ -305,8 +305,8 @@
+ 		layer_changed = layer->layer != layer_surface->current.layer;
+ 		if (layer_changed) {
+ 			wl_list_remove(&layer->link);
+-			wl_list_insert(&output->layers[layer_surface->current.layer],
+-				&layer->link);
++			wl_list_insert(output->layers[layer_surface->current.layer].prev,
++				&layer->link);
+ 			layer->layer = layer_surface->current.layer;
+ 		}
+ 		arrange_layers(output);
+@@ -681,8 +681,8 @@
+ 	sway_layer->output_destroy.notify = handle_output_destroy;
+ 	wl_signal_add(&output->events.disable, &sway_layer->output_destroy);
+ 
+-	wl_list_insert(&output->layers[layer_surface->pending.layer],
+-			&sway_layer->link);
++	wl_list_insert(output->layers[layer_surface->pending.layer].prev,
++			&sway_layer->link);
+ 
+ 	// Temporarily set the layer's current state to pending
+ 	// So that we can easily arrange it

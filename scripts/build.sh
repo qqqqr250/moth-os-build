@@ -62,6 +62,17 @@ DEBDIR="$BUILD/config/includes.chroot/var/cache/moth-debs"
 mkdir -p "$DEBDIR"
 cp "$ROOT"/repo/*_"$ARCH".deb "$ROOT"/repo/*_all.deb "$DEBDIR"/
 
+# Yami is amd64-only and its shell needs sway to stack newer layer-shell
+# surfaces above older ones (its dim layer is created before the modal layer).
+# bookworm's sway 1.7 does the opposite, so stage the patched Debian package
+# in the live image; install-to-disk installs it with the Yami desktop.
+if [ "$ARCH" = amd64 ]; then
+    SWAY_DEB="$("$ROOT/scripts/build-sway.sh" "$ARCH" "$WORK/sway")"
+    install -d "$BUILD/config/includes.chroot/usr/share/moth/packages"
+    install -m 0644 "$SWAY_DEB" \
+        "$BUILD/config/includes.chroot/usr/share/moth/packages/sway.deb"
+fi
+
 # This live-build (3.0~a57) only executes hooks from config/hooks/*.chroot,
 # while the project keeps them in the modern config/hooks/live/ layout.
 mkdir -p "$BUILD/config/hooks"

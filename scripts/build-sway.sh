@@ -1,0 +1,105 @@
+#!/bin/bash
+# Build the patched Debian sway 1.7 package for MOTH OS.
+#
+# bookworm ships sway 1.7, which stacks the oldest layer-shell surface on top
+# of newer ones in the same layer. Yami's shell creates its dim layer before
+# the modal layer (wizard, settings, launcher), expecting the newer modal to
+# be on top; on sway 1.7 the dim layer covers the modal and takes all clicks.
+# packaging/sway/0007-layer-shell-newer-surfaces-on-top.patch makes sway 1.7
+# append new layer surfaces so later ones win, like newer sway releases.
+#
+# The package is built inside a throwaway Debian bookworm chroot with the
+# stock Debian packaging, so its dependencies match bookworm exactly. build.sh
+# stages the result in the live image for install-to-disk to install with the
+# Yami desktop.
+#
+# Usage: ./scripts/build-sway.sh [amd64] [OUTPUT_DIR]
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ARCH="${1:-amd64}"
+OUT="${2:-${SWAY_BINOUT:-$ROOT/.cache/sway}}"
+SUITE="${SWAY_SUITE:-bookworm}"
+MIRROR="${MIRROR:-http://deb.debian.org/debian}"
+SEC_MIRROR="${SEC_MIRROR:-http://security.debian.org/debian-security}"
+PATCH="$ROOT/packaging/sway/0007-layer-shell-newer-surfaces-on-top.patch"
+VERSION="1.7-6+moth1"
+
+case "$ARCH" in
+    amd64) ;;
+    *)
+        echo "usage: $0 [amd64] [OUTPUT_DIR]" >&2
+        exit 1
+        ;;
+esac
+
+[ -f "$PATCH" ] || {
+    echo "ERROR: $PATCH is missing." >&2
+    exit 1
+}
+
+if [ "$(id -u)" -ne 0 ]; then
+    exec sudo -E -- "$0" "$@"
+fi
+
+mkdir -p "$OUT"
+DEB="$OUT/sway_${VERSION}_${ARCH}.deb"
+if [ -s "$DEB" ]; then
+    echo "$DEB"
+    exit 0
+fi
+
+command -v debootstrap >/dev/null 2>&1 || {
+    echo "ERROR: debootstrap is not installed. Run ./scripts/setup-host.sh first." >&2
+    exit 1
+}
+
+CHROOT="$(mktemp -d "${TMPDIR:-/tmp}/moth-sway-${ARCH}.XXXXXX")"
+cleanup() {
+    rm -rf "$CHROOT"
+}
+trap cleanup EXIT
+
+echo "==> Bootstrapping Debian $SUITE ($ARCH) for sway 1.7" >&2
+debootstrap --variant=minbase --arch="$ARCH" "$SUITE" "$CHROOT" "$MIRROR" >/dev/null
+
+cat > "$CHROOT/etc/apt/sources.list" <<EOF
+deb $MIRROR $SUITE main
+deb $MIRROR $SUITE-updates main
+deb $SEC_MIRROR $SUITE-security main
+deb-src $MIRROR $SUITE main
+deb-src $SEC_MIRROR $SUITE-security main
+EOF
+
+chroot "$CHROOT" env DEBIAN_FRONTEND=noninteractive \
+    apt-get update >/dev/null
+chroot "$CHROOT" env DEBIAN_FRONTEND=noninteractive \
+    apt-get install -y --no-install-recommends \
+    build-essential ca-certificates debhelper devscripts dpkg-dev patch >/dev/null
+chroot "$CHROOT" env DEBIAN_FRONTEND=noninteractive \
+    apt-get build-dep -y sway >/dev/null
+
+cp "$PATCH" "$CHROOT/tmp/sway-moth.patch"
+cat > "$CHROOT/tmp/build-sway-deb.sh" <<'EOF'
+#!/bin/sh
+set -e
+cd /tmp
+apt-get source sway
+cd sway-1.7
+patch -p1 < /tmp/sway-moth.patch
+dch --newversion "1.7-6+moth1" --distribution bookworm \
+    "Keep newer layer-shell surfaces above older ones for Yami shell modals"
+dpkg-buildpackage -b -us -uc -j"$(nproc)"
+EOF
+chmod 0755 "$CHROOT/tmp/build-sway-deb.sh"
+
+chroot "$CHROOT" env DEBFULLNAME="MOTH OS" DEBEMAIL="olddeb@users.noreply.github.com" \
+    /tmp/build-sway-deb.sh >&2
+
+BUILT="$CHROOT/tmp/sway_${VERSION}_${ARCH}.deb"
+if [ ! -s "$BUILT" ]; then
+    echo "ERROR: sway package was not produced." >&2
+    exit 1
+fi
+install -m 0644 "$BUILT" "$DEB"
+echo "$DEB"

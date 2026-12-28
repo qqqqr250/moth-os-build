@@ -49,6 +49,16 @@ power menu (`Mod+Shift+E`) and terminal (`Mod+T` for kitty) are bound in
 holds `yami`, `yami-shell`, `yami-agents` and `cliphist`. If `startx` is run
 while `DESKTOP=yami`, it prints a hint and exits.
 
+Yami installs get a patched Debian `sway` package (`1.7-6+moth1`): stock
+bookworm sway 1.7 stacks the oldest layer-shell surface on top, which draws
+Yami's dim layer over its wizard and settings dialogs and swallows their mouse
+clicks. Yami's optional "login screen" module (`yami-greet`) draws inside niri,
+which bookworm does not ship; MOTH OS masks `greetd.service` so toggling that
+module cannot replace the tty1 autologin with a text greeter. Keep MOTH OS's
+tty1 login/autologin. The Yami wizard is also keyboard-navigable: Tab and
+Shift+Tab move between steps, Enter advances or confirms, and Esc asks before
+leaving.
+
 `Super+Space` opens the deshell launcher, right-clicking the desktop opens the
 Openbox menu. Programs found in the launcher include Terminal, PCManFM and, on
 the live medium, "Install MOTH OS to disk". Log out by closing deshell, or

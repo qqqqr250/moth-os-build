@@ -238,6 +238,16 @@ login Yami opens its first-run setup, and `yami`, `yami-shell`,
 `yami-agents` and `cliphist` live in `~/.local/bin`.
 i386 media hide and reject the `yami` choice in both installers.
 
+Yami installs get a patched Debian `sway` package (`1.7-6+moth1`): stock
+bookworm sway 1.7 stacks the oldest layer-shell surface on top, which draws
+Yami's dim layer over its wizard and settings dialogs and swallows their mouse
+clicks. Yami's optional "login screen" module (`yami-greet`) draws inside niri,
+which bookworm does not ship; MOTH OS masks `greetd.service` so toggling that
+module cannot replace the tty1 autologin with a text greeter. Keep MOTH OS's
+tty1 login/autologin. The Yami wizard is also keyboard-navigable: Tab and
+Shift+Tab move between steps, Enter advances or confirms, and Esc asks before
+leaving.
+
 ## Updates and migration
 
 The same files are also built as Debian packages, so an installed system can

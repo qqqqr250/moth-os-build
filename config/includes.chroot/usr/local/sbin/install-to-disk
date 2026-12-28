@@ -739,6 +739,14 @@ EOF
         die "Yami was installed but its xdg-desktop-portal setup failed."
     fi
 
+    # Yami's optional "login screen" module (yami-greet) runs inside niri,
+    # which bookworm does not ship. Without niri its greetd setup replaces
+    # MOTH OS's tty1 autologin with a text greeter and never starts the
+    # desktop, so keep greetd masked in the installed system. The module's
+    # enable step then fails cleanly instead of breaking the next boot.
+    install -d "$MNT/etc/systemd/system"
+    ln -sfn /dev/null "$MNT/etc/systemd/system/greetd.service"
+
     rm -rf "$MNT/tmp/yami-runtime"
     rm -f "$MNT/tmp/yami-install.sh" "$MNT/tmp/yami-install.log"
     status "The Yami shell is installed for user." 79
@@ -784,6 +792,20 @@ install_desktop_environment() {
     if [ "$DESKTOP" = yami ]; then
         [ -x "$MNT/usr/bin/sway" ] ||
             die "Yami needs sway, but it is missing from the installed system."
+        # MOTH OS patched sway (see scripts/build-sway.sh): bookworm's sway 1.7
+        # stacks the oldest layer-shell surface on top, which puts Yami's dim
+        # layer above its dialogs and swallows their mouse clicks. The ISO
+        # carries the patched Debian package; install it over bookworm's sway.
+        local sway_deb=/usr/share/moth/packages/sway.deb
+        if [ -f "$sway_deb" ]; then
+            cp "$sway_deb" "$MNT/tmp/moth-sway.deb"
+            if ! chroot "$MNT" env DEBIAN_FRONTEND=noninteractive \
+                dpkg -i /tmp/moth-sway.deb >/dev/null 2>&1; then
+                rm -f "$MNT/tmp/moth-sway.deb"
+                die "Cannot install the MOTH OS sway patch for Yami."
+            fi
+            rm -f "$MNT/tmp/moth-sway.deb"
+        fi
         [ -x "$MNT/usr/bin/kitty" ] ||
             die "Yami needs kitty, but it is missing from the installed system."
         install_yami_shell
