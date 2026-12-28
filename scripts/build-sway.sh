@@ -67,16 +67,20 @@ debootstrap --variant=minbase --arch="$ARCH" "$SUITE" "$CHROOT" "$MIRROR" >/dev/
 # is a local stub (127.0.0.53) which stops answering under the apt burst, and
 # "apt-get source sway" then dies with "Temporary failure resolving
 # 'deb.debian.org'". Use the host's real nameservers plus public fallbacks,
-# like the main build chroot does.
-{
-    if [ -r /etc/resolv.conf ]; then
-        grep -E '^[[:space:]]*nameserver' /etc/resolv.conf |
-            grep -vE '127\.0\.0\.53|::1' || true
-    fi
-    echo "nameserver 1.1.1.1"
-    echo "nameserver 9.9.9.9"
-    echo "options timeout:3 attempts:3"
-} > "$CHROOT/etc/resolv.conf"
+# like the main build chroot does. Re-applied after the package installs in
+# case a maintainer script replaced the file.
+write_resolv_conf() {
+    {
+        if [ -r /etc/resolv.conf ]; then
+            grep -E '^[[:space:]]*nameserver' /etc/resolv.conf |
+                grep -vE '127\.0\.0\.53|::1' || true
+        fi
+        echo "nameserver 1.1.1.1"
+        echo "nameserver 9.9.9.9"
+        echo "options timeout:3 attempts:3"
+    } > "$CHROOT/etc/resolv.conf"
+}
+write_resolv_conf
 
 cat > "$CHROOT/etc/apt/sources.list" <<EOF
 deb $MIRROR $SUITE main
@@ -100,6 +104,7 @@ chroot_apt apt-get update >/dev/null
 chroot_apt apt-get install -y --no-install-recommends \
     build-essential ca-certificates debhelper devscripts dpkg-dev patch >/dev/null
 chroot_apt apt-get build-dep -y sway >/dev/null
+write_resolv_conf
 
 cp "$PATCH" "$CHROOT/tmp/sway-moth.patch"
 cat > "$CHROOT/tmp/build-sway-deb.sh" <<'EOF'
@@ -107,7 +112,8 @@ cat > "$CHROOT/tmp/build-sway-deb.sh" <<'EOF'
 set -e
 cd /tmp
 if ! apt-get source sway; then
-    echo "apt-get source failed, retrying in 5s" >&2
+    echo "apt-get source failed, retrying in 5s; /etc/resolv.conf:" >&2
+    cat /etc/resolv.conf >&2 || true
     sleep 5
     apt-get source sway
 fi
