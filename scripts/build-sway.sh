@@ -111,11 +111,16 @@ cat > "$CHROOT/tmp/build-sway-deb.sh" <<'EOF'
 #!/bin/sh
 set -e
 cd /tmp
-if ! apt-get source sway; then
-    echo "apt-get source failed, retrying in 5s; /etc/resolv.conf:" >&2
-    cat /etc/resolv.conf >&2 || true
+echo "== fetching sway source: resolv.conf / nsswitch / getent" >&2
+cat /etc/resolv.conf >&2 || true
+grep '^hosts' /etc/nsswitch.conf >&2 || true
+getent hosts deb.debian.org >&2 || echo "getent hosts deb.debian.org FAILED" >&2
+# The apt sandbox user cannot always resolve or write inside a bare chroot;
+# run the source fetch as root, which is what the installs above fall back to.
+if ! apt-get -o APT::Sandbox::User=root source sway; then
+    echo "apt-get source failed, retrying in 5s" >&2
     sleep 5
-    apt-get source sway
+    apt-get -o APT::Sandbox::User=root source sway
 fi
 cd sway-1.7
 patch -p1 < /tmp/sway-moth.patch
