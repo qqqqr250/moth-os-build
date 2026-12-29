@@ -82,6 +82,7 @@ if [ -n "$SIGN_KEY" ] && [ "$ARMORED_KEY" = 1 ]; then
         rm -rf "$IMPORT_HOME"
         exit 1
     fi
+    echo "Imported the armored signing key: $SIGN_KEY"
 fi
 if [ -z "$SIGN_KEY" ] && command -v "$GPG" >/dev/null 2>&1; then
     SIGN_KEY="$("$GPG" --batch --with-colons --list-secret-keys \
