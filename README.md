@@ -285,17 +285,22 @@ is only a redirect to the new site.
 The `Build MOTH OS images` workflow does the `qqqqr250/moth-os` half
 automatically: on a full build (`arch=all`, `skip_disk=false`) the amd64 job
 runs `make-repo.sh` and commits `docs/repo` to `moth-os` main, as long as the
-archive signing key is available to the runner. Configure it once in
+archive signing key is available to the runner. To republish packages without
+rebuilding the ISOs, run the separate `Publish apt repository` workflow
+(`version=13.0.1`): it builds the packages, signs the repository and commits
+`docs/repo` in about ten minutes. Configure the key once in
 `qqqqr250/moth-os` → Settings → Secrets and variables → Actions:
 
 - `MOTH_GPG_KEY`: the ASCII-armored **private** key of the archive signing key
-  (`gpg --armor --export-secret-keys "OldDeb Archive Signing Key"`)
+  (`gpg --armor --export-secret-keys "OldDeb Archive Signing Key"`); a key id
+  or fingerprint also works for local runs
 - `MOTH_GPG_PASSPHRASE`: only when the key has a passphrase (`make-repo.sh`
   uses loopback pinentry)
 
-Without `MOTH_GPG_KEY` the publish step is skipped with a notice. The
+Without `MOTH_GPG_KEY` the publish step in `Build MOTH OS images` is skipped
+with a notice, and `Publish apt repository` fails with a clear error. The
 `qqqqr250/olddeb` mirror is a separate repository and is not pushed by the
-workflow (the default token only writes to `moth-os`); sync it by hand or add
+workflows (the default token only writes to `moth-os`); sync it by hand or add
 a token with access to both.
 
 Remember to raise `VERSION` (for example `13.0.1`) when republishing: systems

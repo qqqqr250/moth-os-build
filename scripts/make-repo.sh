@@ -6,6 +6,8 @@
 #
 # Signing key selection (the key identity is unchanged from OldDeb):
 #   MOTH_GPG_KEY=<keyid|fingerprint>   use that secret key
+#   MOTH_GPG_KEY=<armored private key> import it into a temporary keyring
+#                                      and sign with its primary key (CI)
 #   (unset)                            look up "OldDeb Archive Signing Key"
 #   MOTH_GPG_PASSPHRASE=<passphrase>   unlock a passphrase-protected key
 #                                      non-interactively (CI)
@@ -44,6 +46,26 @@ mv Release.tmp Release
 
 # ---- sign -------------------------------------------------------------------
 SIGN_KEY="${MOTH_GPG_KEY:-${OLDEB_GPG_KEY:-}}"
+IMPORT_HOME=""
+# An armored private key may be passed directly (CI secret): import it into a
+# temporary GNUPGHOME and sign with the primary key fingerprint.
+if [ -n "$SIGN_KEY" ] && printf '%s' "$SIGN_KEY" | grep -q 'BEGIN PGP PRIVATE KEY BLOCK'; then
+    IMPORT_HOME="$(mktemp -d)"
+    chmod 700 "$IMPORT_HOME"
+    export GNUPGHOME="$IMPORT_HOME"
+    if ! printf '%s\n' "$SIGN_KEY" | "$GPG" --batch --quiet --import; then
+        echo "ERROR: could not import the armored key in MOTH_GPG_KEY." >&2
+        rm -rf "$IMPORT_HOME"
+        exit 1
+    fi
+    SIGN_KEY="$("$GPG" --batch --with-colons --list-secret-keys 2>/dev/null |
+        awk -F: '$1 == "fpr" { print $10; exit }')" || true
+    if [ -z "$SIGN_KEY" ]; then
+        echo "ERROR: MOTH_GPG_KEY contains no secret key." >&2
+        rm -rf "$IMPORT_HOME"
+        exit 1
+    fi
+fi
 if [ -z "$SIGN_KEY" ] && command -v "$GPG" >/dev/null 2>&1; then
     SIGN_KEY="$("$GPG" --batch --with-colons --list-secret-keys \
         'OldDeb Archive Signing Key' 2>/dev/null |
@@ -86,6 +108,11 @@ EOF
         exit 1
     fi
     echo "WARNING: no signing key found; writing an unsigned Release." >&2
+fi
+
+if [ -n "$IMPORT_HOME" ]; then
+    rm -rf "$IMPORT_HOME"
+    unset GNUPGHOME
 fi
 
 # Publish the public keyring next to Release so downloads can be verified.
