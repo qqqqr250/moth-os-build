@@ -56,6 +56,7 @@ case "$SIGN_KEY" in
     *"BEGIN PGP PRIVATE KEY BLOCK"*) ARMORED_KEY=1 ;;
 esac
 if [ -n "$SIGN_KEY" ] && [ "$ARMORED_KEY" = 1 ]; then
+    # (armored key handling below)
     # Normalise secrets pasted into CI: literal "\n" / "\r" escapes (common
     # when the key is stored escaped, with or without real newlines), CRLF
     # line endings, stray spaces and text around the armor block. Base64
@@ -88,6 +89,17 @@ if [ -z "$SIGN_KEY" ] && command -v "$GPG" >/dev/null 2>&1; then
     SIGN_KEY="$("$GPG" --batch --with-colons --list-secret-keys \
         'OldDeb Archive Signing Key' 2>/dev/null |
         awk -F: '$1 == "fpr" { print $10; exit }')" || true
+fi
+if [ -n "$SIGN_KEY" ] && [ "$ARMORED_KEY" = 0 ]; then
+    # Structure-only diagnostic: never print key material, only its shape.
+    _lines="$(printf '%s\n' "$SIGN_KEY" | wc -l)"
+    _has_begin=no; _has_private=no; _has_dash=no
+    case "$SIGN_KEY" in *"-----BEGIN"*) _has_begin=yes ;; esac
+    case "$SIGN_KEY" in *"PRIVATE KEY"*) _has_private=yes ;; esac
+    case "$SIGN_KEY" in *"-----"*) _has_dash=yes ;; esac
+    echo "MOTH_GPG_KEY is not an armored block (length=${#SIGN_KEY}, lines=${_lines}," \
+         "has_begin=${_has_begin}, has_private=${_has_private}, has_dashes=${_has_dash});" \
+         "using it as a key id/fingerprint." >&2
 fi
 
 if [ "${MOTH_SKIP_SIGN:-0}" = "1" ]; then
