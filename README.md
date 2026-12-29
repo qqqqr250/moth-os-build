@@ -219,7 +219,7 @@ chosen: Pantheon, Deepin/DDE (only Deepin applications are packaged),
 Unity/UnityX, Moksha, COSMIC, Corten Desktop, Flame WM, Feather DE, Ferron,
 Ratspace, Vetrune, Lumina, PaperDE, Orbitiny, theDesk, Cutefish (only
 `cutefish-core` is packaged), SonicDE, ROX Desktop (only `rox-filer`), UDE,
-Equinox/EDE, MAXX Interactive Desktop, Trinity/TDE, CDE, NsCDE and ?toil?
+Equinox/EDE, MAXX Interactive Desktop, Trinity/TDE, CDE, NsCDE and Étoilé
 (GNUstep + Window Maker is the `wmaker` choice).
 
 The installer writes `DESKTOP=<name>` to `/etc/moth/desktop` on the target
