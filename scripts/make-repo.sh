@@ -48,8 +48,14 @@ mv Release.tmp Release
 SIGN_KEY="${MOTH_GPG_KEY:-${OLDEB_GPG_KEY:-}}"
 IMPORT_HOME=""
 # An armored private key may be passed directly (CI secret): import it into a
-# temporary GNUPGHOME and sign with the primary key fingerprint.
-if [ -n "$SIGN_KEY" ] && printf '%s' "$SIGN_KEY" | grep -q 'BEGIN PGP PRIVATE KEY BLOCK'; then
+# temporary GNUPGHOME and sign with the primary key fingerprint. Use a shell
+# pattern match instead of `printf | grep -q`, which fails under pipefail
+# when grep exits early and printf gets SIGPIPE.
+ARMORED_KEY=0
+case "$SIGN_KEY" in
+    *"BEGIN PGP PRIVATE KEY BLOCK"*) ARMORED_KEY=1 ;;
+esac
+if [ -n "$SIGN_KEY" ] && [ "$ARMORED_KEY" = 1 ]; then
     # Normalise secrets pasted into CI: literal "\n" / "\r" escapes (common
     # when the key is stored escaped, with or without real newlines), CRLF
     # line endings, stray spaces and text around the armor block. Base64
