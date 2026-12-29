@@ -75,13 +75,18 @@ LOCALES = (
 # deshell is included on the medium; the others are downloaded during install.
 DESKTOPS = (
     ("deshell", "Openbox + deshell", "included, lightest"),
-    ("xfce", "Xfce 4", "lightweight, good for old PCs"),
-    ("lxde", "LXDE", "very light"),
-    ("lxqt", "LXQt", "light, Qt-based"),
-    ("mate", "MATE", "classic desktop"),
-    ("cinnamon", "Cinnamon", "modern desktop"),
     ("plasma", "KDE Plasma", "full-featured, heavy"),
     ("gnome", "GNOME", "heavy, 2 GB+ RAM"),
+    ("cinnamon", "Cinnamon", "modern desktop"),
+    ("mate", "MATE", "classic desktop"),
+    ("budgie", "Budgie", "modern desktop, GNOME-based"),
+    ("ukui", "UKUI", "Kylin desktop, Qt-based, heavy"),
+    ("xfce", "Xfce 4", "lightweight, good for old PCs"),
+    ("lxqt", "LXQt", "light, Qt-based"),
+    ("lxde", "LXDE", "very light"),
+    ("enlightenment", "Enlightenment", "EFL-based, lightweight"),
+    ("sugar", "Sugar", "learning platform, for children"),
+    ("wmaker", "Window Maker + GNUstep", "classic NeXT-style"),
     ("yami", "Yami", "Wayland with sway, amd64 only, heavy"),
 )
 DESKTOP_NAMES = {key: name for key, name, _note in DESKTOPS}

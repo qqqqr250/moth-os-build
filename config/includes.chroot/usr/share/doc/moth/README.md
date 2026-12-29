@@ -2,10 +2,11 @@
 
 MOTH OS (飞蛾系统) is the continuation of OldDeb 12: Debian 12 based,
 command-line first, for old PCs. This medium also carries an optional
-graphical desktop: Xorg + Openbox + the deshell shell by default; Xfce, LXDE,
-LXQt, MATE, Cinnamon, KDE Plasma and GNOME can be chosen at install time. On
-amd64, the Yami Wayland shell (on sway) is also offered; it needs Internet
-access and more disk space.
+graphical desktop: Xorg + Openbox + the deshell shell by default; KDE Plasma,
+GNOME, Cinnamon, MATE, Budgie, UKUI, Xfce, LXQt, LXDE, Enlightenment, Sugar and
+Window Maker + GNUstep can be chosen at install time. On amd64, the Yami
+Wayland shell (on sway) is also offered; these choices need Internet access
+and more disk space.
 
 Version 13 keeps the OldDeb 12 base and the deshell desktop, and adds the
 unified MOTH "moth" look: a low-glare night palette with moon-white text and a
@@ -31,8 +32,11 @@ startx
 ```
 
 The default desktop is Openbox + deshell. The installers can also install
-Xfce, LXDE, LXQt, MATE, Cinnamon, KDE Plasma or GNOME from Debian instead;
-those choices need Internet access during installation. On amd64, **Yami**
+KDE Plasma, GNOME, Cinnamon, MATE, Budgie, UKUI, Xfce, LXQt, LXDE,
+Enlightenment, Sugar or Window Maker + GNUstep from Debian; those choices need
+Internet access during installation. Other desktop environments from the wider
+Linux landscape are not packaged in Debian 12 (bookworm), so they cannot be
+chosen. On amd64, **Yami**
 (https://github.com/Trendorin/yami) is available as a Wayland shell on sway:
 it installs the sway/Wayland packages from Debian and downloads Yami's signed
 prebuilt release from GitHub during installation. Yami is not available on
@@ -443,8 +447,9 @@ The same options — desktop environment, automatic desktop login, SSH and LUKS
 encryption — are available in the wizard.
 
 The desktop environment defaults to the included Openbox + deshell. Choosing
-Xfce, LXDE, LXQt, MATE, Cinnamon, KDE Plasma or GNOME downloads it from Debian
-during installation, so it needs Internet access in the live session. No
+KDE Plasma, GNOME, Cinnamon, MATE, Budgie, UKUI, Xfce, LXQt, LXDE,
+Enlightenment, Sugar or Window Maker + GNUstep downloads it from Debian during
+installation, so it needs Internet access in the live session. No
 display manager is installed; the chosen session still starts through the tty1
 autologin and `startx`. On amd64, Yami (Wayland on sway) is also offered; it
 needs Internet access and more disk space, its shell is downloaded from GitHub

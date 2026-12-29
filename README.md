@@ -203,9 +203,24 @@ Internet access in the live session and more disk space:
 | `lxqt` | `lxqt` | `startlxqt` |
 | `mate` | `mate-desktop-environment-core` | `mate-session` |
 | `cinnamon` | `cinnamon` | `cinnamon-session` |
+| `budgie` | `budgie-desktop`, `budgie-desktop-view` | `budgie-desktop` |
+| `ukui` | `ukui-session-manager`, `ukui-control-center`, `ukui-panel`, `ukui-menu`, `ukui-polkit`, `ukui-screensaver`, `ukui-settings-daemon`, `ukui-window-switch`, `ukui-notification-daemon`, `ukui-sidebar`, `ukui-media`, `ukui-power-manager`, `ukui-system-monitor`, `ukui-desktopserver`, `ukui-themes`, `ukwm`, `peony` | `ukui-session` |
 | `plasma` | `kde-plasma-desktop`, `kwin-x11`, `systemsettings`, `kscreen`, `powerdevil`, `kde-config-screenlocker`, `plasma-pa` | `startplasma-x11` |
 | `gnome` | `gnome-session`, `gnome-shell`, `gnome-control-center`, `nautilus`, `gnome-terminal`, `gnome-settings-daemon`, `gnome-shell-extensions` | `gnome-session` |
+| `enlightenment` | `enlightenment` | `enlightenment_start` |
+| `sugar` | `sugar-session`, `sugar-themes`, `sugar-icon-theme`, Sugar activities (`browse`, `calculate`, `chat`, `imageviewer`, `jukebox`, `log`, `memorize`, `pippy`, `read`, `terminal`, `write`) | `sugar` |
+| `wmaker` | `wmaker`, `wmaker-utils`, `gnustep` | `wmaker` |
 | `yami` (amd64 only) | `sway`, `xwayland`, portals (`wlr`/`gtk`), PipeWire, `kitty`, `network-manager` (masked), Yami runtime tools, plus Yami's official installer (GitHub release) | `sway` (Wayland) |
+
+These are all the desktop environments from the wider Linux landscape that
+Debian 12 "bookworm" packages; MOTH OS only offers what its Debian archive can
+install. The remaining entries are not in bookworm and therefore cannot be
+chosen: Pantheon, Deepin/DDE (only Deepin applications are packaged),
+Unity/UnityX, Moksha, COSMIC, Corten Desktop, Flame WM, Feather DE, Ferron,
+Ratspace, Vetrune, Lumina, PaperDE, Orbitiny, theDesk, Cutefish (only
+`cutefish-core` is packaged), SonicDE, ROX Desktop (only `rox-filer`), UDE,
+Equinox/EDE, MAXX Interactive Desktop, Trinity/TDE, CDE, NsCDE and ?toil?
+(GNUstep + Window Maker is the `wmaker` choice).
 
 The installer writes `DESKTOP=<name>` to `/etc/moth/desktop` on the target
 (`moth-base`'s postinst migrates an existing `/etc/olddeb/desktop`).
@@ -543,9 +558,10 @@ MOTH look and tools:
 - Installs deshell system-wide (`/usr/lib/deshell` + `/usr/bin/deshell`) because
   the upstream installer is per-user, and ships a default
   `/etc/X11/xinit/xinitrc` that starts the installed desktop chosen at install
-  time (Openbox + deshell by default, or Xfce, LXDE, LXQt, MATE, Cinnamon,
-  KDE Plasma, GNOME, or Yami on amd64 via sway/Wayland). On the live medium
-  the session is opt-in: `startx` on a text console (`sway` for Yami).
+  time (Openbox + deshell by default, or KDE Plasma, GNOME, Cinnamon, MATE,
+  Budgie, UKUI, Xfce, LXQt, LXDE, Enlightenment, Sugar, Window Maker + GNUstep,
+  or Yami on amd64 via sway/Wayland). On the live medium the session is opt-in:
+  `startx` on a text console (`sway` for Yami).
 - Installs the `moth-*` update packages, so the desktop, browser and base
   files are dpkg-owned and upgrade through apt.
 

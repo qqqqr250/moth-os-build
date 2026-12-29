@@ -9,9 +9,9 @@ if [ -f "$HOME/.xinitrc" ]; then
     exec sh "$HOME/.xinitrc"
 fi
 
-# The installer writes the selected desktop here: deshell (default), xfce,
-# lxde, lxqt, mate, cinnamon, plasma, gnome, or yami (Wayland/sway, which is
-# not started by startx).
+# The installer writes the selected desktop here: deshell (default), plasma,
+# gnome, cinnamon, mate, budgie, ukui, xfce, lxqt, lxde, enlightenment, sugar,
+# wmaker, or yami (Wayland/sway, which is not started by startx).
 DESKTOP=deshell
 if [ -r /etc/moth/desktop ]; then
     # shellcheck disable=SC1091
@@ -19,7 +19,7 @@ if [ -r /etc/moth/desktop ]; then
 fi
 DESKTOP="${DESKTOP:-deshell}"
 case "$DESKTOP" in
-    deshell|xfce|lxde|lxqt|mate|cinnamon|plasma|gnome) ;;
+    deshell|plasma|gnome|cinnamon|mate|budgie|ukui|xfce|lxqt|lxde|enlightenment|sugar|wmaker) ;;
     yami)
         echo "MOTH OS: Yami ($DESKTOP) is a Wayland session (sway), not X11; log in on tty1 and run 'sway' instead of startx." >&2
         exit 1
@@ -108,7 +108,7 @@ fi
 # XDG autostart, so start the agent here for the desktops that do not ship
 # their own agent (LXQt, MATE, Cinnamon, Plasma and GNOME start theirs).
 case "$DESKTOP" in
-    deshell|xfce|lxde)
+    deshell|xfce|lxde|enlightenment|sugar|wmaker)
         if command -v lxpolkit >/dev/null 2>&1; then
             lxpolkit >/dev/null 2>&1 &
         fi
@@ -206,5 +206,30 @@ case "$DESKTOP" in
         export XDG_CURRENT_DESKTOP=GNOME
         export XDG_SESSION_DESKTOP=gnome
         exec_desktop gnome-session
+        ;;
+    budgie)
+        export XDG_CURRENT_DESKTOP=Budgie:GNOME
+        export XDG_SESSION_DESKTOP=budgie-desktop
+        exec_desktop budgie-desktop
+        ;;
+    ukui)
+        export XDG_CURRENT_DESKTOP=UKUI
+        export XDG_SESSION_DESKTOP=ukui
+        exec_desktop ukui-session
+        ;;
+    enlightenment)
+        export XDG_CURRENT_DESKTOP=Enlightenment
+        export XDG_SESSION_DESKTOP=enlightenment
+        exec_desktop enlightenment_start
+        ;;
+    sugar)
+        export XDG_CURRENT_DESKTOP=Sugar
+        export XDG_SESSION_DESKTOP=sugar
+        exec_desktop sugar
+        ;;
+    wmaker)
+        export XDG_CURRENT_DESKTOP=WindowMaker
+        export XDG_SESSION_DESKTOP=wmaker
+        exec_desktop wmaker
         ;;
 esac

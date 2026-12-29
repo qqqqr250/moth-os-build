@@ -273,13 +273,18 @@ fi
 # --- desktop environment ---
 DESKTOP_MENU=(
     "deshell" "Openbox + deshell (included, lightest)"
-    "xfce" "Xfce 4 (lightweight, good for old PCs)"
-    "lxde" "LXDE (very light)"
-    "lxqt" "LXQt (light, Qt-based)"
-    "mate" "MATE (classic desktop)"
-    "cinnamon" "Cinnamon (modern desktop)"
     "plasma" "KDE Plasma (full-featured, heavy)"
     "gnome" "GNOME (heavy, 2 GB+ RAM)"
+    "cinnamon" "Cinnamon (modern desktop)"
+    "mate" "MATE (classic desktop)"
+    "budgie" "Budgie (modern desktop, GNOME-based)"
+    "ukui" "UKUI (Kylin desktop, Qt-based, heavy)"
+    "xfce" "Xfce 4 (lightweight, good for old PCs)"
+    "lxqt" "LXQt (light, Qt-based)"
+    "lxde" "LXDE (very light)"
+    "enlightenment" "Enlightenment (EFL-based, lightweight)"
+    "sugar" "Sugar (learning platform, for children)"
+    "wmaker" "Window Maker + GNUstep (classic NeXT-style)"
 )
 if [ "$(dpkg --print-architecture)" = amd64 ]; then
     DESKTOP_MENU+=("yami" "Yami (Wayland/sway, amd64 only, heavy)")
@@ -434,16 +439,21 @@ fi
 # --- desktop environment install helpers ---
 desktop_env_label() {
     case "$1" in
-        deshell)  echo "Openbox + deshell" ;;
-        xfce)     echo "Xfce 4" ;;
-        lxde)     echo "LXDE" ;;
-        lxqt)     echo "LXQt" ;;
-        mate)     echo "MATE" ;;
-        cinnamon) echo "Cinnamon" ;;
-        plasma)   echo "KDE Plasma" ;;
-        gnome)    echo "GNOME" ;;
-        yami)     echo "Yami" ;;
-        *)        echo "$1" ;;
+        deshell)       echo "Openbox + deshell" ;;
+        plasma)        echo "KDE Plasma" ;;
+        gnome)         echo "GNOME" ;;
+        cinnamon)      echo "Cinnamon" ;;
+        mate)          echo "MATE" ;;
+        budgie)        echo "Budgie" ;;
+        ukui)          echo "UKUI" ;;
+        xfce)          echo "Xfce 4" ;;
+        lxqt)          echo "LXQt" ;;
+        lxde)          echo "LXDE" ;;
+        enlightenment) echo "Enlightenment" ;;
+        sugar)         echo "Sugar" ;;
+        wmaker)        echo "Window Maker + GNUstep" ;;
+        yami)          echo "Yami" ;;
+        *)             echo "$1" ;;
     esac
 }
 
@@ -484,6 +494,21 @@ desktop_env_packages() {
             ;;
         gnome)
             echo "gnome-session gnome-shell gnome-control-center nautilus gnome-terminal gnome-settings-daemon gnome-shell-extensions"
+            ;;
+        budgie)
+            echo "budgie-desktop budgie-desktop-view"
+            ;;
+        ukui)
+            echo "ukui-session-manager ukui-control-center ukui-panel ukui-menu ukui-polkit ukui-screensaver ukui-settings-daemon ukui-window-switch ukui-notification-daemon ukui-sidebar ukui-media ukui-power-manager ukui-system-monitor ukui-desktopserver ukui-themes ukwm peony"
+            ;;
+        enlightenment)
+            echo "enlightenment"
+            ;;
+        sugar)
+            echo "sugar-session sugar-themes sugar-icon-theme sugar-browse-activity sugar-calculate-activity sugar-chat-activity sugar-imageviewer-activity sugar-jukebox-activity sugar-log-activity sugar-memorize-activity sugar-pippy-activity sugar-read-activity sugar-terminal-activity sugar-write-activity"
+            ;;
+        wmaker)
+            echo "wmaker wmaker-utils gnustep"
             ;;
         yami)
             # Wayland stack for the Yami shell on sway. Yami's own package set,
@@ -814,13 +839,18 @@ install_desktop_environment() {
     # rather than at the first graphical login.
     local launcher=""
     case "$DESKTOP" in
-        xfce)     launcher=/usr/bin/startxfce4 ;;
-        lxde)     launcher=/usr/bin/startlxde ;;
-        lxqt)     launcher=/usr/bin/startlxqt ;;
-        mate)     launcher=/usr/bin/mate-session ;;
-        cinnamon) launcher=/usr/bin/cinnamon-session ;;
-        plasma)   launcher=/usr/bin/startplasma-x11 ;;
-        gnome)    launcher=/usr/bin/gnome-session ;;
+        xfce)          launcher=/usr/bin/startxfce4 ;;
+        lxde)          launcher=/usr/bin/startlxde ;;
+        lxqt)          launcher=/usr/bin/startlxqt ;;
+        mate)          launcher=/usr/bin/mate-session ;;
+        cinnamon)      launcher=/usr/bin/cinnamon-session ;;
+        budgie)        launcher=/usr/bin/budgie-desktop ;;
+        ukui)          launcher=/usr/bin/ukui-session ;;
+        enlightenment) launcher=/usr/bin/enlightenment_start ;;
+        sugar)         launcher=/usr/bin/sugar ;;
+        wmaker)        launcher=/usr/bin/wmaker ;;
+        plasma)        launcher=/usr/bin/startplasma-x11 ;;
+        gnome)         launcher=/usr/bin/gnome-session ;;
     esac
     if [ -n "$launcher" ] && [ ! -x "$MNT$launcher" ]; then
         die "$DESKTOP_NAME was installed but $launcher is missing."
@@ -882,7 +912,7 @@ else
 fi
 
 case "$DESKTOP" in
-    deshell|xfce|lxde|lxqt|mate|cinnamon|plasma|gnome) ;;
+    deshell|plasma|gnome|cinnamon|mate|budgie|ukui|xfce|lxqt|lxde|enlightenment|sugar|wmaker) ;;
     yami)
         if [ "$(dpkg --print-architecture)" != amd64 ]; then
             die "Yami needs an amd64 system (x86_64). Choose another desktop, such as Openbox + deshell."
