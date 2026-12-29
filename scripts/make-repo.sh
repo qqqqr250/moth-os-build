@@ -50,11 +50,22 @@ IMPORT_HOME=""
 # An armored private key may be passed directly (CI secret): import it into a
 # temporary GNUPGHOME and sign with the primary key fingerprint.
 if [ -n "$SIGN_KEY" ] && printf '%s' "$SIGN_KEY" | grep -q 'BEGIN PGP PRIVATE KEY BLOCK'; then
+    # Normalise secrets pasted into CI: literal "\n" escapes (single line),
+    # CRLF line endings, stray spaces and text around the armor block.
+    case "$SIGN_KEY" in
+        *$'\n'*) ;;
+        *) SIGN_KEY="$(printf '%b' "$SIGN_KEY")" ;;
+    esac
+    SIGN_KEY="$(printf '%s\n' "$SIGN_KEY" | tr -d '\r' |
+        sed -n '/-----BEGIN PGP PRIVATE KEY BLOCK-----/,/-----END PGP PRIVATE KEY BLOCK-----/p' |
+        sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
     IMPORT_HOME="$(mktemp -d)"
     chmod 700 "$IMPORT_HOME"
     export GNUPGHOME="$IMPORT_HOME"
     if ! printf '%s\n' "$SIGN_KEY" | "$GPG" --batch --quiet --import; then
         echo "ERROR: could not import the armored key in MOTH_GPG_KEY." >&2
+        echo "       Normalised key: $(printf '%s\n' "$SIGN_KEY" | wc -l) lines," \
+             "first line length $(printf '%s\n' "$SIGN_KEY" | head -n1 | wc -c)." >&2
         rm -rf "$IMPORT_HOME"
         exit 1
     fi
