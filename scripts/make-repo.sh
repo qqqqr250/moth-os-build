@@ -71,8 +71,13 @@ if [ -n "$SIGN_KEY" ] && [ "$ARMORED_KEY" = 1 ]; then
     export GNUPGHOME="$IMPORT_HOME"
     if ! printf '%s\n' "$SIGN_KEY" | "$GPG" --batch --quiet --import; then
         echo "ERROR: could not import the armored key in MOTH_GPG_KEY." >&2
-        echo "       Normalised key: $(printf '%s\n' "$SIGN_KEY" | wc -l) lines," \
-             "first line length $(printf '%s\n' "$SIGN_KEY" | head -n1 | wc -c)." >&2
+        # Structure only (line count and character classes), never key material.
+        echo "       Normalised key: $(printf '%s\n' "$SIGN_KEY" | wc -l) lines:" >&2
+        printf '%s\n' "$SIGN_KEY" | awk '{
+            n = length($0)
+            b64 = gsub(/[A-Za-z0-9+\/=]/, "&")
+            printf "       line %d: length=%d base64_chars=%d other=%d\n", NR, n, b64, n - b64
+        }' >&2
         rm -rf "$IMPORT_HOME"
         exit 1
     fi
