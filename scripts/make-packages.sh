@@ -3,8 +3,8 @@
 #
 # The image build keeps using includes.chroot directly; these packages carry
 # the same files so existing installs can update in place through apt.
-# OldDeb 12 names (olddeb-base/desktop/browser/repo/fetch) are built as empty
-# transitional packages at 13.0.0 that depend on the new moth-* packages.
+# Legacy 12.x package names are built as empty transitional packages at
+# 13.0.0 that depend on the new moth-* packages.
 #
 # Usage: ./scripts/make-packages.sh [VERSION]
 set -euo pipefail
@@ -23,7 +23,7 @@ find "$INCLUDES/usr/lib" -type d -name __pycache__ -prune \
 
 mkdir -p "$OUT"
 # Drop previous outputs so the repo only advertises packages from this build
-# (including any stale OldDeb 12 builds from before the rename).
+# (including any stale 12.x builds from before the rename).
 rm -f "$OUT"/*.deb
 
 # add PKG DIR_OR_FILE... -- copy paths from includes.chroot
@@ -54,6 +54,10 @@ build() {
     local pkg="$1" arch="$2" deps="$3" size="${4:-}" version="${5:-$VERSION}"
     local root="$STAGE/$pkg"
     local deb="$OUT/${pkg}_${version}_${arch}.deb"
+    local spec="$PKG/$pkg"
+    case "$pkg" in
+        olddeb-*) spec="$PKG/legacy-${pkg#olddeb-}" ;;
+    esac
 
     mkdir -p "$root/DEBIAN"
     # Normalise modes: the source tree is checked out group-writable and some
@@ -61,8 +65,8 @@ build() {
     find "$root" -type d -exec chmod 0755 {} +
     find "$root" -type f -exec chmod 0644 {} +
     local f
-    for f in usr/bin/deshell usr/bin/moth-enable-repo usr/bin/olddeb-enable-repo \
-             usr/bin/mothctl usr/bin/olddeb usr/bin/cocoon usr/bin/lamp \
+    for f in usr/bin/deshell usr/bin/moth-enable-repo \
+             usr/bin/mothctl usr/bin/cocoon usr/bin/lamp \
              usr/bin/fetch \
              usr/lib/moth/mothctl/mothctl-amd64 \
              usr/lib/moth/mothctl/mothctl-i386 \
@@ -87,18 +91,18 @@ build() {
         -e "s|@ARCH@|$arch|g" \
         -e "s|@DEPENDS@|$deps|g" \
         -e "s|@SIZE@|$size|g" \
-        "$PKG/$pkg/control.in" > "$root/DEBIAN/control"
+        "$spec/control.in" > "$root/DEBIAN/control"
     # Drop fields left blank (e.g. Depends on a dependency-free package).
     sed -i '/^[A-Za-z-]*: *$/d' "$root/DEBIAN/control"
 
     local script
     for script in preinst postinst prerm postrm; do
-        [ -f "$PKG/$pkg/$script" ] &&
-            install -m 0755 "$PKG/$pkg/$script" "$root/DEBIAN/$script"
+        [ -f "$spec/$script" ] &&
+            install -m 0755 "$spec/$script" "$root/DEBIAN/$script"
     done
 
-    if [ -f "$PKG/$pkg/conffiles" ]; then
-        install -m 0644 "$PKG/$pkg/conffiles" "$root/DEBIAN/conffiles"
+    if [ -f "$spec/conffiles" ]; then
+        install -m 0644 "$spec/conffiles" "$root/DEBIAN/conffiles"
     fi
 
     dpkg-deb --build --root-owner-group "$root" "$deb" >/dev/null
@@ -135,7 +139,6 @@ put moth-base 0755 "$ROOT/.cache/fetch/fetch-i386" \
 MOTH_VERSION="$VERSION" BINOUT="$ROOT/.cache/mothctl-tool" \
     "$ROOT/scripts/build-mothctl.sh"
 put moth-base 0755 "$PKG/moth-base/mothctl" usr/bin/mothctl
-put moth-base 0755 "$PKG/moth-base/olddeb" usr/bin/olddeb
 put moth-base 0755 "$PKG/moth-base/cocoon" usr/bin/cocoon
 put moth-base 0755 "$PKG/moth-base/lamp" usr/bin/lamp
 put moth-base 0755 "$ROOT/.cache/mothctl-tool/mothctl-amd64" \
@@ -218,8 +221,6 @@ put moth-repo 0644 "$PKG/moth-repo/moth.list" \
     etc/apt/sources.list.d/moth.list
 put moth-repo 0755 "$PKG/moth-repo/moth-enable-repo" \
     usr/bin/moth-enable-repo
-put moth-repo 0755 "$PKG/moth-repo/olddeb-enable-repo" \
-    usr/bin/olddeb-enable-repo
 put moth-repo 0644 "$PKG/moth-repo/README.md" \
     usr/share/doc/moth-repo/README.md
 stage_common moth-repo
@@ -232,8 +233,10 @@ stage_common moth-desk
 build moth-desk all \
     "moth-base (>= $VERSION), moth-desktop (>= $VERSION), moth-browser (>= $VERSION)"
 
-# ---- transitional OldDeb 12 names ----------------------------------------
-# Empty packages at 13.0.0 so `apt upgrade` moves from olddeb-* to moth-*.
+# ---- legacy 12.x transitional package names ------------------------------
+# Empty packages at 13.0.0 so `apt upgrade` moves from the 12.x package names
+# to moth-*. The package names themselves cannot change: apt recognizes the
+# upgrade through them.
 build olddeb-base all "moth-base (>= $VERSION)"
 build olddeb-desktop all "moth-desktop (>= $VERSION)"
 build olddeb-browser all "moth-browser (>= $VERSION)"

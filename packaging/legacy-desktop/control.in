@@ -1,13 +1,13 @@
 Package: olddeb-desktop
 Version: @VERSION@
 Architecture: all
-Maintainer: MOTH OS <olddeb@users.noreply.github.com>
+Maintainer: MOTH OS <qqqqr250@users.noreply.github.com>
 Installed-Size: @SIZE@
 Depends: moth-desktop (>= 13.0.0)
 Section: misc
 Priority: optional
 Homepage: https://github.com/qqqqr250/moth-os
-Description: OldDeb desktop session (transitional package)
- OldDeb has become MOTH OS. This transitional package depends on
+Description: MOTH OS 12.x desktop session (transitional package)
+ Legacy transitional package from the MOTH OS 12.x series. It depends on
  moth-desktop (same deshell session, settings and store); it contains no
  files and can be removed after the upgrade.

@@ -1,6 +1,6 @@
 # MOTH OS build
 
-Live-build source for **MOTH OS 13 (飞蛾系统)**, formerly OldDeb 12:
+Live-build source for **MOTH OS 13 (飞蛾系统)**, the continuation of the MOTH OS 12.x series:
 the ISO configuration, chroot hooks, package lists and the scripts that turn
 them into the released images.
 
@@ -10,7 +10,7 @@ them into the released images.
 | | |
 |---|---|
 | Distribution | Debian 12 "bookworm" |
-| Version | 13.0.0 (upgrades in place from OldDeb 12) |
+| Version | 13.0.0 (upgrades in place from the 12.x series) |
 | Architectures | i386 (`linux-image-686`, non-PAE) and amd64 |
 | Boot | BIOS (isolinux) + UEFI with Secure Boot on amd64 (shim + signed GRUB); i386 is BIOS-only |
 | Session | CLI by default; `startx` starts Xorg + the chosen desktop (default: Openbox + deshell) |
@@ -34,21 +34,20 @@ them into the released images.
   `>firewall`, `>persist`, `>presets`.
 - **Control center `mothctl`** (static Rust, amd64 + i386): new `cocoon`
   (grow live persistence, alias of `persist-setup`), `lamp` (apply the `lan`
-  preset), `dim`; `ssh on [--temp <duration>]`; `/usr/bin/cocoon`, `/usr/bin/lamp`
-  and an `/usr/bin/olddeb` compatibility shim.
+  preset), `dim`; `ssh on [--temp <duration>]`; `/usr/bin/cocoon` and
+  `/usr/bin/lamp` wrappers.
 - **Signed APT repository + keyring package.** `moth-keyring` carries
   `/usr/share/keyrings/moth-archive-keyring.gpg`; `moth-repo` depends on it and
   installs `/etc/apt/sources.list.d/moth.list` pointing at
-  `https://qqqqr250.github.io/moth-os/repo`. The GPG key identity is unchanged,
-  and the old `https://qqqqr250.github.io/olddeb/repo` URL stays available as a
-  mirror, so existing OldDeb installs verify the new release and upgrade in
-  place.
+  `https://qqqqr250.github.io/moth-os/repo`. The archive signing key and its
+  fingerprint are unchanged, and the legacy 12.x mirror URL
+  `https://qqqqr250.github.io/olddeb/repo` stays available, so systems from the
+  12.x series verify the new release and upgrade in place.
 - **Scenario metapackages and migration.** `moth-base`, `moth-desktop`,
   `moth-browser`, `moth-keyring`, `moth-repo`, `moth-lamp`, `moth-desk`;
-  empty transitional `olddeb-base`, `olddeb-desktop`, `olddeb-browser`,
-  `olddeb-repo`, `olddeb-fetch` at 13.0.0 depend on the new packages, and
-  `moth-base`/`moth-repo` postinsts migrate `/etc/olddeb` state and the old
-  apt source/keyring.
+  empty transitional packages keep the 12.x package names installable at
+  13.0.0 and depend on the new packages, and `moth-base`/`moth-repo` postinsts
+  migrate state from the 12.x paths and the old apt source/keyring.
 
 ## Build
 
@@ -68,9 +67,9 @@ problems with spaces in paths); the ISO lands in `out/` as
 `moth-13-<arch>-desktop.iso`. The disk image is `out/moth-13-<arch>.img.zst`
 and the rootfs tarball `out/moth-13-<arch>-rootfs.tar.zst`.
 
-The OldDeb 12.x series (releases `v12` … `v12.5.0`) built the CLI source,
+The 12.x series (releases `v12` … `v12.5.0`) built the CLI source,
 then the desktop, Helium/Firefox ESR browsers, PCManFM, languages/IBus,
-Settings, the Store, the GTK installer, low-RAM tuning, the `olddeb` control
+Settings, the Store, the GTK installer, low-RAM tuning, the control
 center, presets, the deshell memory indicator + launcher palette + offline
 mode, and the signed repository. MOTH OS 13.0.0 carries all of it forward
 under the new names and adds the features above.
@@ -88,7 +87,7 @@ config/
   preseed/
 packaging/
   moth-base/              installer, low-RAM config, branding, fetch, mothctl,
-                          cocoon/lamp/olddeb wrappers (deb)
+                          cocoon/lamp wrappers (deb)
   moth-desktop/           deshell + X session (deb)
   moth-browser/           Helium (amd64) / Firefox ESR (i386) (deb)
   moth-keyring/           archive signing keyring (deb)
@@ -96,14 +95,14 @@ packaging/
   moth-lamp/              low-power lamp scenario metapackage
   moth-desk/              base + desktop + browser scenario metapackage
   moth-fetch/             vendored fetch source and logo
-  olddeb-*/               empty transitional packages (13.0.0) -> moth-*
+  legacy-*/               empty transitional packages (13.0.0) -> moth-*
 scripts/
   build.sh                ISO build (live-build wrapper + UEFI hybrid ISO)
   build-fetch.sh          build the static amd64/i386 fetch binaries
   build-mothctl.sh        build the static amd64/i386 mothctl control center
   fetch-helium.sh         download/verify the pinned Helium tarball
   make-efi-image.sh       FAT ESP image with shim + signed GRUB for the ISO
-  make-packages.sh        build the moth-*.deb (and transitional olddeb-*.deb)
+  make-packages.sh        build the moth-*.deb (and legacy transitional packages)
   make-repo.sh            generate and sign the flat apt repository
   make-disk-image.sh      MBR/ext4 image with GRUB (amd64: + ESP + UEFI GRUB)
   make-rootfs.sh          rootfs tarball
@@ -223,7 +222,8 @@ Equinox/EDE, MAXX Interactive Desktop, Trinity/TDE, CDE, NsCDE and Étoilé
 (GNUstep + Window Maker is the `wmaker` choice).
 
 The installer writes `DESKTOP=<name>` to `/etc/moth/desktop` on the target
-(`moth-base`'s postinst migrates an existing `/etc/olddeb/desktop`).
+(`moth-base`'s postinst migrates the desktop choice from the 12.x state
+directory).
 `/etc/X11/xinit/xinitrc` reads that file (defaulting to `deshell` when it is
 absent) and starts the matching X session, so `startx` and the tty1 autologin
 both use the chosen desktop. Installs use `--no-install-recommends`, which
@@ -293,9 +293,9 @@ VERSION=13.0.1 ./scripts/make-packages.sh
 
 Then copy `repo/` to `docs/repo/` in `qqqqr250/moth-os` **and** to `docs/repo/`
 in the legacy mirror repository `qqqqr250/olddeb`. The mirror keeps the old
-`https://qqqqr250.github.io/olddeb/repo` URL working, so OldDeb 12 systems with
-`olddeb.list` receive the transitional packages; its `docs/index.html`
-is only a redirect to the new site.
+`https://qqqqr250.github.io/olddeb/repo` URL working, so systems from the 12.x
+series with their existing apt source receive the transitional packages; its
+`docs/index.html` is only a redirect to the new site.
 
 The `Build MOTH OS images` workflow does the `qqqqr250/moth-os` half
 automatically: on a full build (`arch=all`, `skip_disk=false`) the amd64 job
@@ -307,8 +307,8 @@ rebuilding the ISOs, run the separate `Publish apt repository` workflow
 `qqqqr250/moth-os` → Settings → Secrets and variables → Actions:
 
 - `MOTH_GPG_KEY`: the ASCII-armored **private** key of the archive signing key
-  (`gpg --armor --export-secret-keys "OldDeb Archive Signing Key"`); a key id
-  or fingerprint also works for local runs
+  (`gpg --armor --export-secret-keys 54A958D0051A5060`); a key id or
+  fingerprint also works for local runs
 - `MOTH_GPG_PASSPHRASE`: only when the key has a passphrase (`make-repo.sh`
   uses loopback pinentry)
 
@@ -326,25 +326,24 @@ Package map:
 
 | Package | Arch | Contents / role |
 |---|---|---|
-| `moth-base` | all | firewall, low-RAM config, prompt, installer, Wi-Fi helper, presets, `moth-language`, `fetch` (static amd64+i386), `mothctl` + `cocoon`/`lamp`/`olddeb` wrappers |
+| `moth-base` | all | firewall, low-RAM config, prompt, installer, Wi-Fi helper, presets, `moth-language`, `fetch` (static amd64+i386), `mothctl` + `cocoon`/`lamp` wrappers |
 | `moth-desktop` | all | deshell, MOTH Settings, Store, installer wizard, xinitrc, launcher entries, icons |
 | `moth-browser` | amd64, i386 | Helium (amd64) / Firefox ESR (i386) plus MIME defaults |
 | `moth-keyring` | all | `/usr/share/keyrings/moth-archive-keyring.gpg` |
-| `moth-repo` | all | `moth.list`, `moth-enable-repo`, `olddeb-enable-repo` shim; depends on `moth-keyring` |
+| `moth-repo` | all | `moth.list`, `moth-enable-repo`; depends on `moth-keyring` |
 | `moth-lamp` | all | low-power scenario metapackage (`moth-base`) |
 | `moth-desk` | all | desktop scenario metapackage (`moth-base` + `moth-desktop` + `moth-browser`) |
-| `olddeb-base/desktop/browser/repo/fetch` | all | empty transitional packages at 13.0.0 depending on the matching `moth-*` package |
+| legacy 12.x transitional packages | all | empty packages at 13.0.0 that keep the previous package names installable and depend on the matching `moth-*` package |
 
-Upgrading from OldDeb 12: the new packages use `Breaks`/`Replaces:
-olddeb-* (<< 13.0.0)` and the transitional packages keep the old names
-installable. `moth-base`'s postinst copies `/etc/olddeb/{firewall.allowed,
-firewall.nft,desktop,installed}` to `/etc/moth` (existing `/etc/moth` files
-win), and `moth-repo`'s postinst removes `/etc/apt/sources.list.d/olddeb.list`
-and `/usr/share/keyrings/olddeb-archive-keyring.gpg`. Older installs without
-the repository can install the transitional `olddeb-repo_13.0.0_all.deb` from
-the release (it pulls in `moth-repo` and `moth-keyring`) and run
-`sudo moth-enable-repo --install` once. The old `olddeb-enable-repo` command
-remains as a compatibility shim in `moth-repo`.
+Upgrading from the 12.x series: the new packages use `Breaks`/`Replaces` on
+the legacy package names below 13.0.0, and the transitional packages keep
+those names installable. `moth-base`'s postinst copies the 12.x state files
+(`firewall.allowed`, `firewall.nft`, `desktop`, `installed`) into `/etc/moth`
+(existing `/etc/moth` files win), and `moth-repo`'s postinst removes the old
+apt source list and archive keyring from `/etc/apt/sources.list.d` and
+`/usr/share/keyrings`. Older installs without the repository can install the
+transitional repository package from the release (it pulls in `moth-repo` and
+`moth-keyring`) and run `sudo moth-enable-repo --install` once.
 
 ### Signed repository
 
@@ -355,12 +354,12 @@ checks `InRelease` with `gpgv` against
 `packaging/moth-keyring/moth-archive-keyring.gpg`:
 
 ```
-OldDeb Archive Signing Key <olddeb@users.noreply.github.com>
-Fingerprint: DC18 1961 AEEF C176 D809  917A 54A9 58D0 051A 5060
+Archive signing key fingerprint:
+DC18 1961 AEEF C176 D809  917A 54A9 58D0 051A 5060
 ```
 
-- The key identity and fingerprint are **unchanged** from OldDeb; do not
-  regenerate the key casually, or existing installs stop trusting the repo.
+- The key identity and fingerprint are **unchanged** from the 12.x series; do
+  not regenerate the key casually, or existing installs stop trusting the repo.
 - `moth-keyring` installs the keyring at
   `/usr/share/keyrings/moth-archive-keyring.gpg`; `moth.list` and
   `moth-enable-repo` use
@@ -429,7 +428,6 @@ into the binary at build time.
   SSH, Samba, CUPS, mDNS, rsync). `/usr/bin/lamp` is a wrapper.
 - `mothctl dim on|off|toggle|status`: per-user Dim / Low-Power flag at
   `~/.config/moth/dim` (`MOTH_DIM_FILE` overrides); no root needed.
-- `/usr/bin/olddeb`: compatibility shim that forwards to `mothctl`.
 
 `moth-base`'s postinst seeds `/etc/moth/firewall.allowed` and depends on
 `parted`, `e2fsprogs` and `util-linux` for `cocoon`.

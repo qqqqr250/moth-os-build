@@ -1,0 +1,13 @@
+Package: olddeb-fetch
+Version: @VERSION@
+Architecture: all
+Maintainer: MOTH OS <qqqqr250@users.noreply.github.com>
+Installed-Size: @SIZE@
+Depends: moth-base (>= 13.0.0)
+Section: utils
+Priority: optional
+Homepage: https://github.com/qqqqr250/moth-os
+Description: MOTH OS 12.x fetch tool (transitional package)
+ Legacy transitional package from the MOTH OS 12.x series. fetch now ships
+ in moth-base; this package keeps the old package name installable during
+ upgrades, installs moth-base and contains no files of its own.

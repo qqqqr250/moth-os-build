@@ -4,11 +4,11 @@
 #
 # Usage: ./scripts/make-repo.sh
 #
-# Signing key selection (the key identity is unchanged from OldDeb):
+# Signing key selection (the archive signing key is unchanged since 12.x):
 #   MOTH_GPG_KEY=<keyid|fingerprint>   use that secret key
 #   MOTH_GPG_KEY=<armored private key> import it into a temporary keyring
 #                                      and sign with its primary key (CI)
-#   (unset)                            look up "OldDeb Archive Signing Key"
+#   (unset)                            look up the archive key by fingerprint
 #   MOTH_GPG_PASSPHRASE=<passphrase>   unlock a passphrase-protected key
 #                                      non-interactively (CI)
 #   MOTH_SKIP_SIGN=1                   unsigned local test repository only
@@ -45,7 +45,7 @@ apt-ftparchive \
 mv Release.tmp Release
 
 # ---- sign -------------------------------------------------------------------
-SIGN_KEY="${MOTH_GPG_KEY:-${OLDEB_GPG_KEY:-}}"
+SIGN_KEY="${MOTH_GPG_KEY:-}"
 IMPORT_HOME=""
 # An armored private key may be passed directly (CI secret): import it into a
 # temporary GNUPGHOME and sign with the primary key fingerprint. Use a shell
@@ -90,9 +90,9 @@ if [ -n "$SIGN_KEY" ] && [ "$ARMORED_KEY" = 1 ]; then
     fi
     echo "Imported the armored signing key: $SIGN_KEY"
 fi
+ARCHIVE_FPR="DC181961AEEFC176D809917A54A958D0051A5060"
 if [ -z "$SIGN_KEY" ] && command -v "$GPG" >/dev/null 2>&1; then
-    SIGN_KEY="$("$GPG" --batch --with-colons --list-secret-keys \
-        'OldDeb Archive Signing Key' 2>/dev/null |
+    SIGN_KEY="$("$GPG" --batch --with-colons --list-secret-keys "$ARCHIVE_FPR" 2>/dev/null |
         awk -F: '$1 == "fpr" { print $10; exit }')" || true
 fi
 if [ -n "$SIGN_KEY" ] && [ "$ARMORED_KEY" = 0 ]; then
@@ -137,17 +137,12 @@ else
     if [ -e "$KEYRING" ]; then
         cat >&2 <<EOF
 ERROR: $KEYRING exists, so the repository must be signed, but no secret
-signing key was found. Import the OldDeb/MOTH archive key (or set MOTH_GPG_KEY).
+signing key was found. Import the MOTH OS archive key (or set MOTH_GPG_KEY).
 For a throwaway unsigned test repository set MOTH_SKIP_SIGN=1.
 EOF
         exit 1
     fi
     echo "WARNING: no signing key found; writing an unsigned Release." >&2
-fi
-
-if [ -n "$IMPORT_HOME" ]; then
-    rm -rf "$IMPORT_HOME"
-    unset GNUPGHOME
 fi
 
 # Publish the public keyring next to Release so downloads can be verified.
@@ -161,6 +156,12 @@ if [ -r "$KEYRING" ]; then
                 > moth-archive-keyring.asc
         fi
     fi
+fi
+
+# Tear down the temporary signing keyring after exporting the public key.
+if [ -n "$IMPORT_HOME" ]; then
+    rm -rf "$IMPORT_HOME"
+    unset GNUPGHOME
 fi
 
 echo "Repository: $REPO"

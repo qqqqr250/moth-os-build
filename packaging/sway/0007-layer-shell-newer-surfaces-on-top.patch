@@ -8,7 +8,7 @@ Description: Keep newer layer-shell surfaces above older ones
  first-run wizard and settings cannot be used with the mouse.
  Append new layer surfaces instead of prepending them so later surfaces are
  drawn last and hit-tested first, as modern sway does.
-Author: MOTH OS <olddeb@users.noreply.github.com>
+Author: MOTH OS <qqqqr250@users.noreply.github.com>
 Forwarded: not-needed
 Last-Update: 2026-12-28
 ---

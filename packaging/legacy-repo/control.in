@@ -1,0 +1,14 @@
+Package: olddeb-repo
+Version: @VERSION@
+Architecture: all
+Maintainer: MOTH OS <qqqqr250@users.noreply.github.com>
+Installed-Size: @SIZE@
+Depends: moth-repo (>= 13.0.0)
+Section: misc
+Priority: optional
+Homepage: https://github.com/qqqqr250/moth-os
+Description: MOTH OS 12.x apt repository (transitional package)
+ Legacy transitional package from the MOTH OS 12.x series. It depends on
+ moth-repo (which pulls in moth-keyring and switches to
+ /etc/apt/sources.list.d/moth.list); it contains no files and can be removed
+ after the upgrade.

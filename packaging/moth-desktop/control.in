@@ -1,7 +1,7 @@
 Package: moth-desktop
 Version: @VERSION@
 Architecture: all
-Maintainer: MOTH OS <olddeb@users.noreply.github.com>
+Maintainer: MOTH OS <qqqqr250@users.noreply.github.com>
 Installed-Size: @SIZE@
 Depends: @DEPENDS@
 Recommends: moth-base, moth-browser

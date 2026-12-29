@@ -8,9 +8,9 @@ deb [signed-by=/usr/share/keyrings/moth-archive-keyring.gpg] https://qqqqr250.gi
 
 to `/etc/apt/sources.list.d/moth.list`, and depends on `moth-keyring`, which
 installs the repository signing key at
-`/usr/share/keyrings/moth-archive-keyring.gpg`. The previous
-`https://qqqqr250.github.io/olddeb/repo` URL stays available as a mirror for
-OldDeb 12 `olddeb.list` sources until they migrate.
+`/usr/share/keyrings/moth-archive-keyring.gpg`. The legacy 12.x mirror URL
+`https://qqqqr250.github.io/olddeb/repo` stays available for systems whose apt
+sources still point there until they migrate.
 
 After installing it:
 
@@ -20,8 +20,7 @@ sudo apt install moth-base moth-desktop moth-browser
 ```
 
 (or `moth-desk` for the whole desktop scenario, both in one step with
-`sudo moth-enable-repo --install`). `/usr/bin/olddeb-enable-repo` remains as
-a compatibility shim that forwards to `moth-enable-repo`.
+`sudo moth-enable-repo --install`).
 
 From then on, MOTH OS components update in place:
 
@@ -29,7 +28,7 @@ From then on, MOTH OS components update in place:
 sudo apt update && sudo apt upgrade
 ```
 
-OldDeb 12 systems migrate on upgrade: the transitional `olddeb-repo` 13.0.0
+Systems from the 12.x series migrate on upgrade: the legacy transitional
 package pulls in `moth-repo` and `moth-keyring`, and the old
 `/etc/apt/sources.list.d/olddeb.list` is removed. The state files under
 `/etc/olddeb` (firewall rules, desktop choice, installed marker) are migrated
@@ -37,11 +36,11 @@ to `/etc/moth` by `moth-base`'s postinst.
 
 ## Signing key
 
-The repository `Release` file is signed with the same archive key as before
-(the identity is deliberately unchanged):
+The repository `Release` file is signed with the archive signing key from
+the 12.x series (identity and fingerprint unchanged so existing systems keep
+trusting the repository):
 
 ```
-OldDeb Archive Signing Key <olddeb@users.noreply.github.com>
 Fingerprint: DC18 1961 AEEF C176 D809  917A 54A9 58D0 051A 5060
 ```
 

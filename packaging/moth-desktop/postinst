@@ -34,7 +34,7 @@ if [ -d /run/systemd/system ]; then
     systemctl try-restart udisks2 >/dev/null 2>&1 || true
 fi
 
-# Drop live-only files and profile scripts left under the OldDeb 12 names.
+# Drop live-only files and profile scripts left under the 12.x names.
 rm -f /usr/share/applications/olddeb-install.desktop \
       /etc/polkit-1/rules.d/50-olddeb-live-installer.rules \
       /etc/sudoers.d/olddeb-live \

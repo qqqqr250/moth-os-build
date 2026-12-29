@@ -1,7 +1,7 @@
 #!/bin/sh
 set -e
 
-# Migrate state from the OldDeb 12 layout (/etc/olddeb) to MOTH OS (/etc/moth).
+# Migrate state from the 12.x layout (/etc/olddeb) to MOTH OS (/etc/moth).
 # Existing /etc/moth state always wins.
 if [ -d /etc/olddeb ]; then
     install -d /etc/moth
@@ -11,7 +11,7 @@ if [ -d /etc/olddeb ]; then
         fi
     done
     # firewall.nft is a conffile shipped by moth-base, so /etc/moth/firewall.nft
-    # already exists here. Migrate a customised OldDeb ruleset when the new
+    # already exists here. Migrate a customised 12.x ruleset when the new
     # file is untouched (still matches the shipped checksum); an edited copy in
     # /etc/moth wins.
     if [ -f /etc/olddeb/firewall.nft ]; then
@@ -58,7 +58,7 @@ else
         /etc/systemd/system/sysinit.target.wants/moth-resolv.service
 fi
 
-# Drop enablement symlinks and profile scripts left by the OldDeb 12 names
+# Drop enablement symlinks and profile scripts left by the 12.x names
 # (the old scripts are not conffiles, but may be unowned copies on installed
 # systems; the browser environment file came from the old live-build hook).
 rm -f /etc/systemd/system/sysinit.target.wants/olddeb-resolv.service \
@@ -66,6 +66,8 @@ rm -f /etc/systemd/system/sysinit.target.wants/olddeb-resolv.service \
       /etc/systemd/system/multi-user.target.wants/olddeb-resolv.service \
       /etc/profile.d/olddeb-browser.sh \
       /etc/profile.d/olddeb-prompt.sh
+# The old control-center command name is retired; mothctl is the only command.
+rm -f /usr/bin/olddeb
 
 # Persistent firewall allows live in /etc/moth/firewall.allowed and are
 # managed by `mothctl firewall allow|deny`; seed the file with its header.

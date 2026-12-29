@@ -1,6 +1,6 @@
 # MOTH OS 13 (bookworm)
 
-MOTH OS (飞蛾系统) is the continuation of OldDeb 12: Debian 12 based,
+MOTH OS (飞蛾系统) is the continuation of the MOTH OS 12.x series: Debian 12 based,
 command-line first, for old PCs. This medium also carries an optional
 graphical desktop: Xorg + Openbox + the deshell shell by default; KDE Plasma,
 GNOME, Cinnamon, MATE, Budgie, UKUI, Xfce, LXQt, LXDE, Enlightenment, Sugar and
@@ -8,12 +8,12 @@ Window Maker + GNUstep can be chosen at install time. On amd64, the Yami
 Wayland shell (on sway) is also offered; these choices need Internet access
 and more disk space.
 
-Version 13 keeps the OldDeb 12 base and the deshell desktop, and adds the
+Version 13 keeps the 12.x base and the deshell desktop, and adds the
 unified MOTH "moth" look: a low-glare night palette with moon-white text and a
 fluorescent amber lamp accent, the MOTH // naming system, a **Dim / Low-Power
 mode** panel toggle, the **glow command palette** (`>ssh 30m`, `>dim`, ...),
-and the `mothctl` control center (`cocoon`, `lamp`, `dim`). OldDeb packages
-upgrade in place through the same signed APT repository.
+and the `mothctl` control center (`cocoon`, `lamp`, `dim`). Packages from the
+12.x series upgrade in place through the same signed APT repository.
 
 ## Live session
 
@@ -284,8 +284,7 @@ SSH is installed but off by default.
 ## Control center: `mothctl`
 
 `mothctl` is a small static binary (amd64 and i386, no runtime dependencies)
-that gives the console a single control center. `olddeb` remains as a
-compatibility shim for OldDeb 12 command lines:
+that gives the console a single control center:
 
 ```sh
 mothctl                         # interactive dashboard (TUI on a terminal)
@@ -370,8 +369,8 @@ marker lives at `/etc/moth/installed`.
 
 ## Updates
 
-MOTH OS components come from the MOTH OS apt repository, signed by the same
-archive key as OldDeb, already configured:
+MOTH OS components come from the MOTH OS apt repository, signed by the archive
+key from the 12.x series, already configured:
 
 ```sh
 sudo apt update && sudo apt upgrade
@@ -387,11 +386,10 @@ The repository packages are:
 For new installs: `moth-base`, `moth-desktop`, `moth-browser`, `moth-keyring`,
 `moth-repo`, `moth-lamp`, `moth-desk`. `moth-repo` depends on `moth-keyring`.
 
-The repository `Release` is signed by the archive key; the key identity and
-fingerprint are deliberately unchanged from OldDeb:
+The repository `Release` is signed by the archive key; the identity and
+fingerprint are deliberately unchanged from the 12.x series:
 
 ```
-OldDeb Archive Signing Key <olddeb@users.noreply.github.com>
 Fingerprint: DC18 1961 AEEF C176 D809  917A 54A9 58D0 051A 5060
 ```
 
@@ -401,33 +399,31 @@ The keyring is at `/usr/share/keyrings/moth-archive-keyring.gpg` and
 Check the installed key with
 `gpg --show-keys --with-fingerprint /usr/share/keyrings/moth-archive-keyring.gpg`;
 a copy is also published in the repository directory. On older systems run
-`sudo moth-enable-repo` (or the old `sudo olddeb-enable-repo`) once to write
-the signed-by sources line (and `--install` to also install/upgrade the
-packages).
+`sudo moth-enable-repo` once to write the signed-by sources line (and
+`--install` to also install/upgrade the packages).
 
-### Upgrading from OldDeb 12
+### Upgrading from the 12.x series
 
 A normal `sudo apt update && sudo apt upgrade` migrates the system. Existing
-OldDeb 12 apt sources use the old `https://qqqqr250.github.io/olddeb/repo`
-URL; it keeps serving the same signed repository as a mirror through 13.0.0,
-so the transitional packages are found:
+12.x apt sources use the legacy `https://qqqqr250.github.io/olddeb/repo` URL;
+it keeps serving the same signed repository as a mirror, so the transitional
+packages are found:
 
-- `olddeb-base`, `olddeb-desktop`, `olddeb-browser`, `olddeb-repo` and
-  `olddeb-fetch` are empty transitional packages at 13.0.0 that depend on
-  `moth-base`, `moth-desktop`, `moth-browser`, `moth-repo` and `moth-base`.
-- The new packages use `Breaks`/`Replaces: olddeb-* (<< 13.0.0)`, so dpkg
-  replaces the OldDeb-owned files cleanly; the transitional packages can be
-  removed once the upgrade is done.
-- `moth-base`'s postinst migrates the state in `/etc/olddeb` to `/etc/moth`
-  (`firewall.allowed`, `desktop`, `installed` and a legacy `firewall.nft`).
-  Existing `/etc/moth` files always win.
-- `moth-repo`'s postinst removes `/etc/apt/sources.list.d/olddeb.list` and the
-  old `/usr/share/keyrings/olddeb-archive-keyring.gpg`, and switches to
+- Empty transitional packages keep the 12.x package names installable at
+  13.0.0 and depend on `moth-base`, `moth-desktop`, `moth-browser`, `moth-repo`
+  and `moth-base`.
+- The new packages use `Breaks`/`Replaces` on the legacy package names below
+  13.0.0, so dpkg replaces the old files cleanly; the transitional packages
+  can be removed once the upgrade is done.
+- `moth-base`'s postinst migrates the state in the 12.x state directory to
+  `/etc/moth` (`firewall.allowed`, `desktop`, `installed` and a legacy
+  `firewall.nft`). Existing `/etc/moth` files always win.
+- `moth-repo`'s postinst removes the old apt source list and archive keyring
+  from `/etc/apt/sources.list.d` and `/usr/share/keyrings`, and switches to
   `/etc/apt/sources.list.d/moth.list` signed by `moth-keyring`.
 - Desktop and launcher entries, icons, services (`moth-firewall.service`,
   `moth-resolv.service`), profile/sysctl/journald files and Python modules are
-  renamed from `olddeb-*`/`olddeb_*` to `moth-*`/`moth_*`. `/usr/bin/olddeb`
-  stays as a compatibility shim that forwards to `mothctl`.
+  renamed from the 12.x names to `moth-*`/`moth_*`.
 
 Upgrading a live session runs in RAM: the language packages install about
 750 MB, so give the live session about 2.5 GB. On an installed system the
@@ -485,8 +481,8 @@ sudo apt update && sudo apt upgrade
 fetch
 ```
 
-`olddeb-fetch` is a small transitional package that keeps the documented
-`apt install olddeb-fetch` command working; it just installs `moth-base`. The
+A small transitional package keeps the legacy 12.x fetch package name
+installable during upgrades; it just installs `moth-base`. The
 logo is `/etc/fetch/logo.txt`; put your own ASCII art in
 `~/.config/fetch/logo.txt` to override it. `fetch --help` lists the options
 (`--frames`, `--duration`, `--size`, `--no-info`, ...).

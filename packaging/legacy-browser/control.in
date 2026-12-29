@@ -1,13 +1,13 @@
 Package: olddeb-browser
 Version: @VERSION@
 Architecture: all
-Maintainer: MOTH OS <olddeb@users.noreply.github.com>
+Maintainer: MOTH OS <qqqqr250@users.noreply.github.com>
 Installed-Size: @SIZE@
 Depends: moth-browser (>= 13.0.0)
 Section: web
 Priority: optional
 Homepage: https://github.com/qqqqr250/moth-os
-Description: OldDeb default browser (transitional package)
- OldDeb has become MOTH OS. This transitional package depends on
+Description: MOTH OS 12.x default browser (transitional package)
+ Legacy transitional package from the MOTH OS 12.x series. It depends on
  moth-browser (Helium on amd64, Firefox ESR on i386); it contains no files
  and can be removed after the upgrade.

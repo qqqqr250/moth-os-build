@@ -130,7 +130,7 @@ dpkg-buildpackage -b -us -uc -j"$(nproc)"
 EOF
 chmod 0755 "$CHROOT/tmp/build-sway-deb.sh"
 
-chroot "$CHROOT" env DEBFULLNAME="MOTH OS" DEBEMAIL="olddeb@users.noreply.github.com" \
+chroot "$CHROOT" env DEBFULLNAME="MOTH OS" DEBEMAIL="qqqqr250@users.noreply.github.com" \
     /tmp/build-sway-deb.sh >&2
 
 BUILT="$CHROOT/tmp/sway_${VERSION}_${ARCH}.deb"
