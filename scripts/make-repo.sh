@@ -50,12 +50,12 @@ IMPORT_HOME=""
 # An armored private key may be passed directly (CI secret): import it into a
 # temporary GNUPGHOME and sign with the primary key fingerprint.
 if [ -n "$SIGN_KEY" ] && printf '%s' "$SIGN_KEY" | grep -q 'BEGIN PGP PRIVATE KEY BLOCK'; then
-    # Normalise secrets pasted into CI: literal "\n" escapes (single line),
-    # CRLF line endings, stray spaces and text around the armor block.
-    case "$SIGN_KEY" in
-        *$'\n'*) ;;
-        *) SIGN_KEY="$(printf '%b' "$SIGN_KEY")" ;;
-    esac
+    # Normalise secrets pasted into CI: literal "\n" / "\r" escapes (common
+    # when the key is stored escaped, with or without real newlines), CRLF
+    # line endings, stray spaces and text around the armor block. Base64
+    # armor never contains a backslash, so the substitution is safe.
+    SIGN_KEY="${SIGN_KEY//\\r/}"
+    SIGN_KEY="${SIGN_KEY//\\n/$'\n'}"
     SIGN_KEY="$(printf '%s\n' "$SIGN_KEY" | tr -d '\r' |
         sed -n '/-----BEGIN PGP PRIVATE KEY BLOCK-----/,/-----END PGP PRIVATE KEY BLOCK-----/p' |
         sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
