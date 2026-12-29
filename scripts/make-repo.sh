@@ -7,6 +7,8 @@
 # Signing key selection (the key identity is unchanged from OldDeb):
 #   MOTH_GPG_KEY=<keyid|fingerprint>   use that secret key
 #   (unset)                            look up "OldDeb Archive Signing Key"
+#   MOTH_GPG_PASSPHRASE=<passphrase>   unlock a passphrase-protected key
+#                                      non-interactively (CI)
 #   MOTH_SKIP_SIGN=1                   unsigned local test repository only
 #
 # If packaging/moth-keyring/moth-archive-keyring.gpg is present the Release
@@ -52,12 +54,20 @@ if [ "${MOTH_SKIP_SIGN:-0}" = "1" ]; then
     echo "WARNING: MOTH_SKIP_SIGN=1 is set; Release is NOT signed." >&2
     rm -f Release.gpg InRelease
 elif [ -n "$SIGN_KEY" ]; then
-    "$GPG" --batch --yes --local-user "$SIGN_KEY" \
-        --digest-algo SHA256 --armor --detach-sign \
-        --output Release.gpg Release
-    "$GPG" --batch --yes --local-user "$SIGN_KEY" \
-        --digest-algo SHA256 --clearsign \
-        --output InRelease Release
+    # MOTH_GPG_PASSPHRASE lets CI sign with a passphrase-protected key without
+    # an interactive pinentry (loopback pinentry, passphrase on fd 3).
+    sign_release() {
+        if [ -n "${MOTH_GPG_PASSPHRASE:-}" ]; then
+            "$GPG" --batch --yes --local-user "$SIGN_KEY" \
+                --digest-algo SHA256 --pinentry-mode loopback --passphrase-fd 3 \
+                "$@" 3<<<"$MOTH_GPG_PASSPHRASE"
+        else
+            "$GPG" --batch --yes --local-user "$SIGN_KEY" \
+                --digest-algo SHA256 "$@"
+        fi
+    }
+    sign_release --armor --detach-sign --output Release.gpg Release
+    sign_release --clearsign --output InRelease Release
     if command -v gpgv >/dev/null 2>&1 && [ -r "$KEYRING" ]; then
         if ! gpgv --keyring "$KEYRING" InRelease >/dev/null 2>&1; then
             echo "ERROR: InRelease does not verify with $KEYRING." >&2

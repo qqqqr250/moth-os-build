@@ -272,15 +272,35 @@ updates the `moth-*` packages alongside Debian. The repository is published at
 the flat repository:
 
 ```sh
-VERSION=13.0.0 ./scripts/make-packages.sh
+VERSION=13.0.1 ./scripts/make-packages.sh
 ./scripts/make-repo.sh
 ```
 
 Then copy `repo/` to `docs/repo/` in `qqqqr250/moth-os` **and** to `docs/repo/`
 in the legacy mirror repository `qqqqr250/olddeb`. The mirror keeps the old
 `https://qqqqr250.github.io/olddeb/repo` URL working, so OldDeb 12 systems with
-`olddeb.list` receive the 13.0.0 transitional packages; its `docs/index.html`
+`olddeb.list` receive the transitional packages; its `docs/index.html`
 is only a redirect to the new site.
+
+The `Build MOTH OS images` workflow does the `qqqqr250/moth-os` half
+automatically: on a full build (`arch=all`, `skip_disk=false`) the amd64 job
+runs `make-repo.sh` and commits `docs/repo` to `moth-os` main, as long as the
+archive signing key is available to the runner. Configure it once in
+`qqqqr250/moth-os` → Settings → Secrets and variables → Actions:
+
+- `MOTH_GPG_KEY`: the ASCII-armored **private** key of the archive signing key
+  (`gpg --armor --export-secret-keys "OldDeb Archive Signing Key"`)
+- `MOTH_GPG_PASSPHRASE`: only when the key has a passphrase (`make-repo.sh`
+  uses loopback pinentry)
+
+Without `MOTH_GPG_KEY` the publish step is skipped with a notice. The
+`qqqqr250/olddeb` mirror is a separate repository and is not pushed by the
+workflow (the default token only writes to `moth-os`); sync it by hand or add
+a token with access to both.
+
+Remember to raise `VERSION` (for example `13.0.1`) when republishing: systems
+installed from an ISO already have the same `moth-*` version and apt only
+upgrades to a higher one.
 
 Package map:
 
