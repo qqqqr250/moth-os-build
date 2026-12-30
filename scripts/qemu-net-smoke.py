@@ -7,7 +7,8 @@ NetworkManager brought up the emulated e1000 NIC, that the guest can ping the
 QEMU gateway and that DNS + HTTP to deb.debian.org work.
 
 Usage: scripts/qemu-net-smoke.py [--uefi|--secureboot]
-Exit status is 0 only when PING_OK and HTTP_OK are seen.
+Exit status is 0 when DNS + HTTP to deb.debian.org succeeds (PING_OK is
+reported for diagnostics; QEMU user networking may not answer gateway ICMP).
 """
 
 from __future__ import annotations
@@ -126,7 +127,9 @@ def main() -> int:
         ok_ping = "PING_OK" in tail
         ok_http = "HTTP_OK" in tail
         print(f"\n== network smoke ({BOOT_ARG}): ping={ok_ping} http={ok_http}")
-        return 0 if (ok_ping and ok_http) else 1
+        # QEMU user-mode networking does not always answer ICMP to 10.0.2.2,
+        # so HTTP through DNS + TCP is the authoritative check.
+        return 0 if ok_http else 1
     finally:
         sess.close()
 
