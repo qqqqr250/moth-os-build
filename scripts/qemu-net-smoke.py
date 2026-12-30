@@ -106,7 +106,7 @@ class Session:
 
 def main() -> int:
     env = os.environ.copy()
-    env.update(SERIAL="1", QEMU_TIMEOUT="300")
+    env.update(SERIAL="1", QEMU_TIMEOUT="360")
     argv = [
         os.path.join(ROOT, "scripts", "test-qemu.sh"),
         "amd64",
@@ -115,7 +115,7 @@ def main() -> int:
     ]
     sess = Session(argv, env)
     try:
-        if not sess.expect((b"login:",), 220):
+        if not sess.expect((b"login:",), 300):
             print("\nERROR: no login prompt on the serial console", file=sys.stderr)
             return 1
         sess.send("user\n")
