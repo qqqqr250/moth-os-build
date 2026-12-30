@@ -16,6 +16,7 @@ from __future__ import annotations
 import os
 import pty
 import select
+import signal
 import subprocess
 import sys
 import time
@@ -46,6 +47,7 @@ class Session:
             env=env,
             cwd=ROOT,
             close_fds=True,
+            start_new_session=True,
         )
         os.close(slave)
         self.buf = b""
@@ -85,11 +87,17 @@ class Session:
 
     def close(self) -> None:
         if self.proc.poll() is None:
-            self.proc.terminate()
+            try:
+                os.killpg(self.proc.pid, signal.SIGTERM)
+            except OSError:
+                self.proc.terminate()
             try:
                 self.proc.wait(timeout=10)
             except subprocess.TimeoutExpired:
-                self.proc.kill()
+                try:
+                    os.killpg(self.proc.pid, signal.SIGKILL)
+                except OSError:
+                    self.proc.kill()
         try:
             os.close(self.master)
         except OSError:
@@ -115,6 +123,7 @@ def main() -> int:
             print("\nERROR: no password prompt", file=sys.stderr)
             return 1
         sess.send("live\n")
+        sess.buf = b""
         if not sess.expect((b"$ ", b"# "), 20):
             print("\nERROR: login did not reach a shell prompt", file=sys.stderr)
             return 1
