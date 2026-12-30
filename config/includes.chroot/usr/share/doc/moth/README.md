@@ -477,7 +477,7 @@ Fingerprint: DC18 1961 AEEF C176 D809  917A 54A9 58D0 051A 5060
 
 The keyring is at `/usr/share/keyrings/moth-archive-keyring.gpg` and
 `/etc/apt/sources.list.d/moth.list` uses
-`deb [signed-by=/usr/share/keyrings/moth-archive-keyring.gpg] https://qqqqr250.github.io/moth-os/repo ./`.
+`deb [signed-by=/usr/share/keyrings/moth-archive-keyring.gpg] https://moth.nl0.net/repo ./`.
 Check the installed key with
 `gpg --show-keys --with-fingerprint /usr/share/keyrings/moth-archive-keyring.gpg`;
 a copy is also published in the repository directory. On older systems run
@@ -584,5 +584,5 @@ desktop's own background activity.
 
 ## More
 
-- http://moth.nl0.net/
+- https://moth.nl0.net/
 - https://github.com/qqqqr250/moth-os

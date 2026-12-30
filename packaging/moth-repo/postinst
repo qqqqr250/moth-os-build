@@ -8,6 +8,15 @@ rm -f /etc/apt/sources.list.d/olddeb.list
 rm -f /usr/share/keyrings/olddeb-archive-keyring.gpg
 rm -f /usr/bin/olddeb-enable-repo
 
+# Existing installs may still point at the old GitHub Pages host (the old
+# moth.list conffile is kept on upgrades). Move them to the canonical
+# https://moth.nl0.net/repo domain; the old host redirects there too.
+if [ -f /etc/apt/sources.list.d/moth.list ] &&
+   grep -q 'https://qqqqr250.github.io/moth-os/repo' /etc/apt/sources.list.d/moth.list; then
+    sed -i 's|https://qqqqr250.github.io/moth-os/repo|https://moth.nl0.net/repo|g' \
+        /etc/apt/sources.list.d/moth.list
+fi
+
 # Refresh the package lists so the repository is usable immediately.
 if command -v apt-get >/dev/null 2>&1; then
     apt-get update -o Acquire::Retries=3 >/dev/null 2>&1 || true

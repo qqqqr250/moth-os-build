@@ -1,1 +1,1 @@
-deb [signed-by=/usr/share/keyrings/moth-archive-keyring.gpg] https://qqqqr250.github.io/moth-os/repo ./
+deb [signed-by=/usr/share/keyrings/moth-archive-keyring.gpg] https://moth.nl0.net/repo ./

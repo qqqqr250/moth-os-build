@@ -11,7 +11,7 @@ VERSION_CODENAME=bookworm
 ID=moth
 ID_LIKE=debian
 ANSI_COLOR="0;34"
-HOME_URL="http://moth.nl0.net/"
+HOME_URL="https://moth.nl0.net/"
 EOF
 ln -sf ../usr/lib/os-release /etc/os-release
 

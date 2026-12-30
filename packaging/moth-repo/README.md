@@ -3,7 +3,7 @@
 This package adds
 
 ```
-deb [signed-by=/usr/share/keyrings/moth-archive-keyring.gpg] https://qqqqr250.github.io/moth-os/repo ./
+deb [signed-by=/usr/share/keyrings/moth-archive-keyring.gpg] https://moth.nl0.net/repo ./
 ```
 
 to `/etc/apt/sources.list.d/moth.list`, and depends on `moth-keyring`, which

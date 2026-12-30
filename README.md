@@ -5,7 +5,7 @@ the ISO configuration, chroot hooks, package lists and the scripts that turn
 them into the released images.
 
 - Product repository: <https://github.com/qqqqr250/moth-os>
-- Documentation: <https://qqqqr250.github.io/moth-os/>
+- Documentation: <https://moth.nl0.net/>
 
 | | |
 |---|---|
@@ -39,7 +39,7 @@ them into the released images.
 - **Signed APT repository + keyring package.** `moth-keyring` carries
   `/usr/share/keyrings/moth-archive-keyring.gpg`; `moth-repo` depends on it and
   installs `/etc/apt/sources.list.d/moth.list` pointing at
-  `https://qqqqr250.github.io/moth-os/repo`. The archive signing key and its
+  `https://moth.nl0.net/repo`. The archive signing key and its
   fingerprint are unchanged, and the legacy 12.x mirror URL
   `https://qqqqr250.github.io/olddeb/repo` stays available, so systems from the
   12.x series verify the new release and upgrade in place.
@@ -338,7 +338,7 @@ The same files are also built as Debian packages, so an installed system can
 update in place instead of reinstalling:
 
 ```
-https://qqqqr250.github.io/moth-os/repo
+https://moth.nl0.net/repo
 ```
 
 `build.sh` runs `make-packages.sh`, stages the matching `.deb` files in the
@@ -351,7 +351,7 @@ sudo apt update && sudo apt upgrade
 ```
 
 updates the `moth-*` packages alongside Debian. The repository is published at
-`https://qqqqr250.github.io/moth-os/repo` (GitHub Pages from `docs/` in
+`https://moth.nl0.net/repo` (GitHub Pages from `docs/` in
 `qqqqr250/moth-os`). To publish a release, build the packages and regenerate
 the flat repository:
 
