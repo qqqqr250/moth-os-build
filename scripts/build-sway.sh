@@ -7,6 +7,10 @@
 # be on top; on sway 1.7 the dim layer covers the modal and takes all clicks.
 # packaging/sway/0007-layer-shell-newer-surfaces-on-top.patch makes sway 1.7
 # append new layer surfaces so later ones win, like newer sway releases.
+# packaging/sway/0008-xkb-switch-layout.patch backports sway 1.8's
+# xkb_switch_layout fix: grouped keyboards share a layout, so relative
+# next/prev switching must compute every device's target index first. Without
+# it Yami's panel layout switcher is a no-op when two keyboards are grouped.
 #
 # The package is built inside a throwaway Debian bookworm chroot with the
 # stock Debian packaging, so its dependencies match bookworm exactly. build.sh
@@ -23,7 +27,8 @@ SUITE="${SWAY_SUITE:-bookworm}"
 MIRROR="${MIRROR:-http://deb.debian.org/debian}"
 SEC_MIRROR="${SEC_MIRROR:-http://security.debian.org/debian-security}"
 PATCH="$ROOT/packaging/sway/0007-layer-shell-newer-surfaces-on-top.patch"
-VERSION="1.7-6+moth1"
+PATCH2="$ROOT/packaging/sway/0008-xkb-switch-layout.patch"
+VERSION="1.7-6+moth2"
 
 case "$ARCH" in
     amd64) ;;
@@ -33,10 +38,12 @@ case "$ARCH" in
         ;;
 esac
 
-[ -f "$PATCH" ] || {
-    echo "ERROR: $PATCH is missing." >&2
-    exit 1
-}
+for p in "$PATCH" "$PATCH2"; do
+    [ -f "$p" ] || {
+        echo "ERROR: $p is missing." >&2
+        exit 1
+    }
+done
 
 if [ "$(id -u)" -ne 0 ]; then
     exec sudo -E -- "$0" "$@"
@@ -107,6 +114,7 @@ chroot_apt apt-get build-dep -y sway >/dev/null
 write_resolv_conf
 
 cp "$PATCH" "$CHROOT/tmp/sway-moth.patch"
+cp "$PATCH2" "$CHROOT/tmp/sway-moth-xkb.patch"
 cat > "$CHROOT/tmp/build-sway-deb.sh" <<'EOF'
 #!/bin/sh
 set -e
@@ -124,8 +132,9 @@ if ! apt-get -o APT::Sandbox::User=root source sway; then
 fi
 cd sway-1.7
 patch -p1 < /tmp/sway-moth.patch
-dch --newversion "1.7-6+moth1" --distribution bookworm \
-    "Keep newer layer-shell surfaces above older ones for Yami shell modals"
+patch -p1 < /tmp/sway-moth-xkb.patch
+dch --newversion "1.7-6+moth2" --distribution bookworm \
+    "Keep newer layer-shell surfaces on top; fix xkb_switch_layout for keyboard groups"
 dpkg-buildpackage -b -us -uc -j"$(nproc)"
 EOF
 chmod 0755 "$CHROOT/tmp/build-sway-deb.sh"
