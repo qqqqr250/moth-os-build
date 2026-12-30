@@ -17,6 +17,8 @@ fi
 # addons are named explicitly because kodi-pvr-iptvsimple only Recommends
 # them. libcec6/cec-utils drive HDMI-CEC, ir-keytable and lirc cover infrared
 # remotes, and joystick/evtest help test controllers and input devices.
+# xdg-utils is a moth-desktop dependency that the browser hook normally pulls
+# in; this browser-free build skips that hook, so install it here.
 apt-get -o Acquire::Retries=3 update >/dev/null 2>&1 || true
 apt-get install -y --no-install-recommends \
     kodi \
@@ -32,7 +34,8 @@ apt-get install -y --no-install-recommends \
     lirc \
     lirc-x \
     evtest \
-    joystick
+    joystick \
+    xdg-utils
 
 # No display manager may compete with the tty1 TV session.
 for dm in lightdm sddm gdm3; do

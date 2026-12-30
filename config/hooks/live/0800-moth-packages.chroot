@@ -15,7 +15,11 @@ fi
 
 # moth-base ships fetch and mothctl, so there is no separate dependency to
 # install first; dpkg configures the whole set in dependency order.
-dpkg -i "$DIR"/*.deb
+# --force-confold keeps the image's own config files (for example the Openbox
+# menu, which build.sh trims to remove the MOTH TV entry on non-TV images
+# while the moth-desktop package ships the full menu) instead of stopping on
+# a conffile prompt; those files are recorded as the installed conffiles.
+dpkg --force-confold -i "$DIR"/*.deb
 rm -rf "$DIR"
 
 # moth-base's postinst writes the installed-system MOTD; put the live one
