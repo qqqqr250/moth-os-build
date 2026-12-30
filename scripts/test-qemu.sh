@@ -1,7 +1,7 @@
 #!/bin/bash
 # Boot a MOTH OS ISO or disk image in QEMU.
 #
-# Usage: ./scripts/test-qemu.sh [i386|amd64] [RAM_MB] [OPTION...]
+# Usage: ./scripts/test-qemu.sh [i386|amd64|amd64-tv] [RAM_MB] [OPTION...]
 # Options:
 #   --persistence   attach a 512M ext4 persistence disk (live ISO)
 #   --uefi          boot with UEFI firmware (OVMF, Secure Boot off)
@@ -42,18 +42,20 @@ while [ "$#" -gt 0 ]; do
         --secureboot)  UEFI=1; SECUREBOOT=1 ;;
         --disk)        BOOT_DISK=1 ;;
         *)
-            echo "usage: $0 [i386|amd64] [RAM_MB] [--persistence] [--uefi] [--secureboot] [--disk]" >&2
+            echo "usage: $0 [i386|amd64|amd64-tv] [RAM_MB] [--persistence] [--uefi] [--secureboot] [--disk]" >&2
             exit 1
             ;;
     esac
     shift
 done
 
+TARGET="$ARCH"
 case "$ARCH" in
-    i386)  QEMU="qemu-system-i386";  CPU="pentium3" ;;
-    amd64) QEMU="qemu-system-x86_64"; CPU="core2duo" ;;
+    i386)     QEMU="qemu-system-i386";  CPU="pentium3"; ISO_NAME="moth-13-i386-desktop.iso" ;;
+    amd64)    QEMU="qemu-system-x86_64"; CPU="core2duo"; ISO_NAME="moth-13-amd64-desktop.iso" ;;
+    amd64-tv) QEMU="qemu-system-x86_64"; CPU="core2duo"; ISO_NAME="moth-13-amd64-tv.iso"; ARCH="amd64" ;;
     *)
-        echo "usage: $0 [i386|amd64] [RAM_MB] [OPTIONS]" >&2
+        echo "usage: $0 [i386|amd64|amd64-tv] [RAM_MB] [OPTIONS]" >&2
         exit 1
         ;;
 esac
@@ -134,6 +136,10 @@ fi
 ARGS=("${MACHINE_ARGS[@]}" -m "$RAM" -cpu "$CPU" -nic user,model=e1000 -vga std)
 
 if [ "$BOOT_DISK" = 1 ]; then
+    if [ "$TARGET" = amd64-tv ]; then
+        echo "ERROR: the TV edition is an ISO only; there is no disk image." >&2
+        exit 1
+    fi
     IMGZ="$ROOT/out/moth-13-$ARCH.img.zst"
     IMG="$ROOT/build/moth-13-$ARCH.img"
     [ -f "$IMGZ" ] || {
@@ -147,17 +153,19 @@ if [ "$BOOT_DISK" = 1 ]; then
     fi
     ARGS+=(-drive "file=$IMG,format=raw,if=ide" -boot c)
 else
-    ISO="$ROOT/out/moth-13-$ARCH-desktop.iso"
-    [ -f "$ISO" ] || ISO="$ROOT/out/moth-13-$ARCH-cli.iso"
+    ISO="$ROOT/out/$ISO_NAME"
+    if [ "$TARGET" != amd64-tv ]; then
+        [ -f "$ISO" ] || ISO="$ROOT/out/moth-13-$ARCH-cli.iso"
+    fi
     [ -f "$ISO" ] || {
-        echo "ERROR: no ISO for $ARCH in $ROOT/out. Build it first: ./scripts/build.sh $ARCH" >&2
+        echo "ERROR: no ISO for $TARGET in $ROOT/out. Build it first: ./scripts/build.sh $TARGET" >&2
         exit 1
     }
     ARGS+=(-cdrom "$ISO" -boot d)
 fi
 
 if [ "$PERSISTENCE" = 1 ]; then
-    IMG="$ROOT/build/persistence-$ARCH.img"
+    IMG="$ROOT/build/persistence-$TARGET.img"
     mkdir -p "$ROOT/build"
     if [ ! -f "$IMG" ]; then
         echo "Creating 512M persistence disk at $IMG"

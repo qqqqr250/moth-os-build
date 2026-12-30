@@ -10,12 +10,12 @@ them into the released images.
 | | |
 |---|---|
 | Distribution | Debian 12 "bookworm" |
-| Version | 13.0.0 (upgrades in place from the 12.x series) |
-| Architectures | i386 (`linux-image-686`, non-PAE) and amd64 |
+| Version | 13 (repository package set 13.0.4; upgrades in place from the 12.x series) |
+| Architectures | i386 (`linux-image-686`, non-PAE) and amd64; MOTH OS TV is amd64-only |
 | Boot | BIOS (isolinux) + UEFI with Secure Boot on amd64 (shim + signed GRUB); i386 is BIOS-only |
-| Session | CLI by default; `startx` starts Xorg + the chosen desktop (default: Openbox + deshell) |
+| Session | CLI by default; `startx` starts Xorg + the chosen desktop (default: Openbox + deshell); the TV ISO auto-starts Kodi |
 | Browser | Helium 0.22.6.1 (amd64), Firefox ESR (i386) |
-| Output | live ISO, raw disk image, rootfs tarball |
+| Output | live ISO (desktop + amd64 TV), raw disk image, rootfs tarball |
 
 ## What MOTH OS 13 changes
 
@@ -45,9 +45,18 @@ them into the released images.
   12.x series verify the new release and upgrade in place.
 - **Scenario metapackages and migration.** `moth-base`, `moth-desktop`,
   `moth-browser`, `moth-keyring`, `moth-repo`, `moth-lamp`, `moth-desk`;
-  empty transitional packages keep the 12.x package names installable at
-  13.0.0 and depend on the new packages, and `moth-base`/`moth-repo` postinsts
-  migrate state from the 12.x paths and the old apt source/keyring.
+  empty transitional packages keep the 12.x package names installable and
+  depend on the new packages, and `moth-base`/`moth-repo` postinsts migrate
+  state from the 12.x paths and the old apt source/keyring.
+- **MOTH OS TV edition (amd64 only).** A dedicated `moth-13-amd64-tv.iso`
+  live media-center image and a `tv` desktop choice in both installers: Kodi
+  20 (`2:20.1+dfsg-1`) with a MOTH splash, auto-start on tty1, and exit to the
+  Openbox + deshell desktop with a terminal. It includes IPTV Simple Client,
+  the Adaptive/RTMP/FFmpegDirect inputstream addons, HDMI-CEC (`libcec6`,
+  `cec-utils`), infrared remotes (`ir-keytable`, `lirc`, `lirc-x`, `evtest`)
+  and controllers (`kodi-peripheral-joystick`, `joystick`). The `moth-tv`
+  metapackage (amd64) carries the same stack for normal amd64 images; the TV
+  ISO preinstalls it for offline installs.
 
 ## Build
 
@@ -57,15 +66,19 @@ On a Debian 12 or Ubuntu host:
 git clone https://github.com/qqqqr250/moth-os-build
 cd moth-os-build
 sudo ./scripts/setup-host.sh        # once
-sudo ./scripts/build.sh i386        # or amd64
+sudo ./scripts/build.sh i386        # or amd64, or amd64-tv
 sudo ./scripts/make-disk-image.sh i386
 sudo ./scripts/make-rootfs.sh i386
 ```
 
-Builds run in `/var/tmp/moth-build/<arch>` (outside the source tree, to avoid
-problems with spaces in paths); the ISO lands in `out/` as
-`moth-13-<arch>-desktop.iso`. The disk image is `out/moth-13-<arch>.img.zst`
-and the rootfs tarball `out/moth-13-<arch>-rootfs.tar.zst`.
+Builds run in `/var/tmp/moth-build/<target>` (outside the source tree, to
+avoid problems with spaces in paths); the ISO lands in `out/` as
+`moth-13-<arch>-desktop.iso`. The amd64 TV build
+(`sudo ./scripts/build.sh amd64-tv`) uses its own build directory
+`/var/tmp/moth-build/amd64-tv` and writes `out/moth-13-amd64-tv.iso` (plus
+`.sha256` and `-packages.txt`); it is ISO-only (no TV disk image/rootfs). The
+disk image is `out/moth-13-<arch>.img.zst` and the rootfs tarball
+`out/moth-13-<arch>-rootfs.tar.zst`.
 
 The 12.x series (releases `v12` … `v12.5.0`) built the CLI source,
 then the desktop, Helium/Firefox ESR browsers, PCManFM, languages/IBus,
@@ -79,10 +92,12 @@ under the new names and adds the features above.
 ```
 config/
   bootloaders/isolinux/   splash-free boot menu ("MOTH OS 13")
-  hooks/live/             chroot hooks: packages, branding, live user, cleanup
+  hooks/live/             chroot hooks: packages, branding, live user, cleanup,
+                          0750-tv-packages.chroot (TV build only: Kodi stack)
   includes.chroot/        installer, wifi-connect, services, sysctl/journald,
                           deshell (vendored 0.1.1 + local additions), xinitrc,
-                          launcher entries, presets, MOTH prompt
+                          MOTH TV wrapper/splash/launcher, launcher entries,
+                          presets, MOTH prompt
   package-lists/          installed package set
   preseed/
 packaging/
@@ -94,6 +109,7 @@ packaging/
   moth-repo/              signed apt source + enable helper (deb)
   moth-lamp/              low-power lamp scenario metapackage
   moth-desk/              base + desktop + browser scenario metapackage
+  moth-tv/                amd64 Kodi media-center metapackage (TV edition)
   moth-fetch/             vendored fetch source and logo
   legacy-*/               empty transitional packages (13.0.0) -> moth-*
 scripts/
@@ -191,8 +207,10 @@ sysctl drop-in (`/etc/sysctl.d/90-moth-userns.conf`) that keeps them enabled.
 The console (`sudo install-to-disk`) and graphical (`moth-installer`)
 installers let you choose the desktop for the installed system. **Openbox +
 deshell** is the default and is already on the medium (no network needed).
-The other choices are installed from Debian during the install, so they need
-Internet access in the live session and more disk space:
+The dedicated amd64 TV ISO also carries **MOTH OS TV (Kodi)** (`tv`) and
+preselects it; normal media install the other choices from Debian (and
+`moth-tv` from the MOTH OS repository for `tv`) during the install, so they
+need Internet access in the live session and more disk space:
 
 | Choice | Packages installed | Session command |
 | --- | --- | --- |
@@ -210,6 +228,7 @@ Internet access in the live session and more disk space:
 | `sugar` | `sugar-session`, `sugar-themes`, `sugar-icon-theme`, Sugar activities (`browse`, `calculate`, `chat`, `imageviewer`, `jukebox`, `log`, `memorize`, `pippy`, `read`, `terminal`, `write`) | `sugar` |
 | `wmaker` | `wmaker`, `wmaker-utils`, `gnustep` | `wmaker` |
 | `yami` (amd64 only) | `sway`, `xwayland`, portals (`wlr`/`gtk`), PipeWire, `kitty`, `network-manager` (masked), Yami runtime tools, plus Yami's official installer (GitHub release) | `sway` (Wayland) |
+| `tv` (amd64 only) | `moth-tv`: Kodi 20, `kodi-pvr-iptvsimple`, inputstream Adaptive/RTMP/FFmpegDirect, `kodi-peripheral-joystick`, `kodi-visualization-spectrum`, `libcec6`, `cec-utils`, `ir-keytable`, `lirc`, `lirc-x`, `evtest`, `joystick` — included on the TV ISO, otherwise from the MOTH OS repo + Debian | Openbox + deshell with Kodi (`moth-tv-kodi`) on top |
 
 These are all the desktop environments from the wider Linux landscape that
 Debian 12 "bookworm" packages; MOTH OS only offers what its Debian archive can
@@ -252,6 +271,56 @@ The tty1 autostart and manual session command for Yami is `sway`, not
 login Yami opens its first-run setup, and `yami`, `yami-shell`,
 `yami-agents` and `cliphist` live in `~/.local/bin`.
 i386 media hide and reject the `yami` choice in both installers.
+
+## MOTH OS TV edition (amd64)
+
+`sudo ./scripts/build.sh amd64-tv` builds the dedicated TV image
+`out/moth-13-amd64-tv.iso` (with the same `MOTH_13` volume label and BIOS +
+UEFI/Secure Boot boot paths as the normal amd64 ISO; only the menu wording and
+ISO application name say MOTH OS TV). The TV-only hook
+`0750-tv-packages.chroot` installs Kodi and the remote stack from Debian with
+`--no-install-recommends` before `0800-moth-packages.chroot` installs the
+locally built `moth-tv` package. Normal images exclude `moth-tv_*.deb` from
+the staged debs and strip the TV session files and Openbox menu entry, so
+their squashfs stays free of the Kodi stack and unowned TV leftovers. The TV
+build skips Helium (`fetch-helium.sh` and `0700-browser.chroot`) and excludes
+`moth-browser`, `moth-desk` and `olddeb-browser` from its staged debs, so the
+TV ISO is browser-free; links2/w3m stay available and `moth-browser` can be
+installed later from the repository.
+
+- **Live auto-start.** The TV image ships `DESKTOP=tv` in `/etc/moth/desktop`
+  and the marker `/etc/moth/live-tv`. `moth-desktop-autostart.sh` starts
+  `startx` on tty1 when `/etc/moth/installed` or `/etc/moth/live-tv` exists;
+  normal live media have neither and stay on the console. The report's MOTD
+  shows the TV edition and `write-live-motd` writes TV-specific instructions.
+- **Session.** `xinitrc`'s `tv` branch starts Openbox with the MOTH config
+  (and deshell underneath) and runs `moth-tv-kodi`, which seeds the MOTH Kodi
+  splash at `~/.kodi/media/splash.jpg` on first run and runs
+  `kodi --fullscreen`. Exiting Kodi lands on the running Openbox + deshell
+  desktop with a terminal; Kodi can be relaunched from the launcher, the
+  Openbox menu entry **MOTH TV (Kodi)**, or `moth-tv-kodi`. Logging out of
+  deshell returns to tty1; Ctrl+Alt+F2 gives a console.
+- **Install.** Both installers offer `tv` on amd64 only and preselect it on
+  the TV ISO. `install_desktop_environment` detects that the target already
+  has Kodi, `moth-tv-kodi` and `moth-tv` installed and skips apt, so a TV
+  install from the TV ISO works offline. On a normal amd64 ISO it installs
+  `moth-tv` from the MOTH OS apt repository (which pulls Kodi and the stack
+  from Debian), so it needs Internet access. The installer removes
+  `/etc/moth/live-tv` from the target and writes `DESKTOP=tv`; it verifies
+  `kodi`, `moth-tv-kodi` and the launcher entry are present.
+- **Branding.** MOTH splash `/usr/share/moth/tv/kodi/media/splash.jpg`
+  (1920x1080) and icon `/usr/share/moth/tv/moth-tv.png` (256x256), plus the
+  `MOTH TV (Kodi)` desktop entry copied to
+  `/usr/share/applications/moth-tv-kodi.desktop` by the `moth-tv` postinst.
+  Kodi's `CUtil::GetSplashPath()` checks `special://home/media/splash.jpg`
+  first, so the seeded copy is what Kodi displays at startup.
+- **Hardware notes.** CEC: Kodi's built-in libcec adapter support, plus
+  `cec-client` from `cec-utils`. IR: kernel rc-core remotes through
+  `ir-keytable` (`/etc/rc_maps.cfg`, `ir-keytable -t`) or `lirc`/`lirc-x`
+  (`lircd`, `irw`, `irxevent`); `evtest` inspects input events. Gamepads:
+  `kodi-peripheral-joystick` + `joystick`. Streaming: IPTV Simple Client
+  (`kodi-pvr-iptvsimple`) for M3U/EPG, plus Adaptive, RTMP and FFmpegDirect
+  inputstream addons; Android TV/DRM streaming apps are not included.
 
 Yami installs get a patched Debian `sway` package (`1.7-6+moth1`): stock
 bookworm sway 1.7 stacks the oldest layer-shell surface on top, which draws
@@ -333,7 +402,8 @@ Package map:
 | `moth-repo` | all | `moth.list`, `moth-enable-repo`; depends on `moth-keyring` |
 | `moth-lamp` | all | low-power scenario metapackage (`moth-base`) |
 | `moth-desk` | all | desktop scenario metapackage (`moth-base` + `moth-desktop` + `moth-browser`) |
-| legacy 12.x transitional packages | all | empty packages at 13.0.0 that keep the previous package names installable and depend on the matching `moth-*` package |
+| `moth-tv` | amd64 | TV media-center metapackage: `moth-base` + `moth-desktop` + Kodi 20, IPTV/inputstream, CEC, IR, joystick stack (no browser) |
+| legacy 12.x transitional packages | all | empty packages that keep the previous package names installable and depend on the matching `moth-*` package |
 
 Upgrading from the 12.x series: the new packages use `Breaks`/`Replaces` on
 the legacy package names below 13.0.0, and the transitional packages keep
@@ -548,7 +618,9 @@ MOTH look and tools:
   isolinux-only.
 - Creates an isolated empty cpio `bootlogo` archive (live-build 3.0 workaround).
 - Copies hooks from `config/hooks/live/*.chroot` into `config/hooks/*.chroot`,
-  since the host live-build version only honours the latter.
+  since the host live-build version only honours the latter. The TV-only
+  `0750-tv-packages.chroot` is copied only for `amd64-tv`; normal builds strip
+  the TV files/menu entry and do not stage `moth-tv_*.deb`.
 - Writes `/usr/lib/os-release` (MOTH OS 13, `ID=moth`), `/etc/issue`, hostname
   `moth`, enables `dhcpcd`, `zramswap`, `earlyoom`, `moth-resolv`, volatile
   journald, the default-deny `moth-firewall`, and the live user with
@@ -558,8 +630,10 @@ MOTH look and tools:
   `/etc/X11/xinit/xinitrc` that starts the installed desktop chosen at install
   time (Openbox + deshell by default, or KDE Plasma, GNOME, Cinnamon, MATE,
   Budgie, UKUI, Xfce, LXQt, LXDE, Enlightenment, Sugar, Window Maker + GNUstep,
-  or Yami on amd64 via sway/Wayland). On the live medium the session is opt-in:
-  `startx` on a text console (`sway` for Yami).
+  Yami on amd64 via sway/Wayland, or MOTH OS TV (Kodi) on amd64). On the
+  normal live medium the session is opt-in: `startx` on a text console (`sway`
+  for Yami). The TV live medium auto-starts the Kodi TV session on tty1; on an
+  installed TV system tty1 autologin does the same.
 - Installs the `moth-*` update packages, so the desktop, browser and base
   files are dpkg-owned and upgrade through apt.
 

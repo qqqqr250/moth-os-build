@@ -72,9 +72,11 @@ LOCALES = (
 )
 
 # Keep this in step with install-to-disk and /etc/X11/xinit/xinitrc.  Only
-# deshell is included on the medium; the others are downloaded during install.
+# deshell (and tv on the dedicated amd64 TV ISO) is included on the medium;
+# the others are downloaded during install.
 DESKTOPS = (
     ("deshell", "Openbox + deshell", "included, lightest"),
+    ("tv", "MOTH OS TV (Kodi)", "media center, amd64 only"),
     ("plasma", "KDE Plasma", "full-featured, heavy"),
     ("gnome", "GNOME", "heavy, 2 GB+ RAM"),
     ("cinnamon", "Cinnamon", "modern desktop"),
@@ -90,11 +92,26 @@ DESKTOPS = (
     ("yami", "Yami", "Wayland with sway, amd64 only, heavy"),
 )
 DESKTOP_NAMES = {key: name for key, name, _note in DESKTOPS}
-YAMI_SUPPORTED = platform.machine().lower() in ("x86_64", "amd64")
+AMD64 = platform.machine().lower() in ("x86_64", "amd64")
+YAMI_SUPPORTED = AMD64
+TV_SUPPORTED = AMD64
+TV_LIVE = os.path.exists("/etc/moth/live-tv")
 
 
 def desktop_name(desktop: str) -> str:
     return DESKTOP_NAMES.get(desktop, "Openbox + deshell")
+
+
+def default_desktop() -> str:
+    """Preselect the desktop included on this medium.
+
+    The dedicated amd64 TV ISO boots into Kodi and carries the whole stack in
+    its squashfs, so its installer defaults to MOTH OS TV. Normal media and
+    i386 default to Openbox + deshell.
+    """
+    if TV_SUPPORTED and TV_LIVE:
+        return "tv"
+    return "deshell"
 
 
 def default_layout(locale: str) -> str:
@@ -433,16 +450,20 @@ class InstallerWindow(Gtk.ApplicationWindow):
         for desktop, name, note in DESKTOPS:
             if desktop == "yami" and not YAMI_SUPPORTED:
                 continue
+            if desktop == "tv" and not TV_SUPPORTED:
+                continue
             self.desktop_combo.append(desktop, f"{name} ({note})")
-        self.desktop_combo.set_active_id("deshell")
+        self.desktop_combo.set_active_id(default_desktop())
         self._grid_label(grid, 6, "Desktop environment")
         grid.attach(self.desktop_combo, 1, 6, 1, 1)
 
         desktop_hint = Gtk.Label(
-            label="Openbox + deshell is on this medium. The other desktops "
-                  "(and the Yami shell) are downloaded during installation "
-                  "and need an Internet connection. Yami needs amd64 and "
-                  "does not fit the 32-bit edition.",
+            label="Openbox + deshell is on this medium. The amd64 TV ISO also "
+                  "includes MOTH OS TV (Kodi), so that choice works offline "
+                  "there. The other desktops and the Yami shell are downloaded "
+                  "during installation and need an Internet connection; on a "
+                  "normal ISO so is MOTH OS TV. Yami and MOTH OS TV need "
+                  "amd64.",
         )
         desktop_hint.set_xalign(0)
         desktop_hint.set_line_wrap(True)
@@ -823,11 +844,13 @@ class InstallerWindow(Gtk.ApplicationWindow):
             normalize_keyboard(layout)
         except ValueError:
             errors.append("Enter a keyboard layout such as us, gb, de or ru.")
-        desktop = self.desktop_combo.get_active_id() or "deshell"
+        desktop = self.desktop_combo.get_active_id() or default_desktop()
         if desktop not in DESKTOP_NAMES:
             errors.append("Choose a desktop environment.")
         elif desktop == "yami" and not YAMI_SUPPORTED:
             errors.append("Yami needs the amd64 edition of MOTH OS.")
+        elif desktop == "tv" and not TV_SUPPORTED:
+            errors.append("MOTH OS TV needs the amd64 edition of MOTH OS.")
         if self.luks_switch.get_active():
             first = self.luks_pass1.get_text()
             if not first:
@@ -844,7 +867,7 @@ class InstallerWindow(Gtk.ApplicationWindow):
         for child in self.summary_grid.get_children():
             self.summary_grid.remove(child)
         locale = self.locale_combo.get_active_id() or "en_US.UTF-8"
-        desktop = self.desktop_combo.get_active_id() or "deshell"
+        desktop = self.desktop_combo.get_active_id() or default_desktop()
         manual_start = "sway" if desktop == "yami" else "startx"
         keyboard = self.layout_entry.get_text().strip()
         try:
@@ -885,6 +908,13 @@ class InstallerWindow(Gtk.ApplicationWindow):
             warning += (" Yami's Debian packages and its shell binaries are "
                         "downloaded during installation; Internet access is "
                         "required.")
+        elif desktop == "tv" and TV_LIVE:
+            warning += (" The Kodi media center stack is already included on "
+                        "this TV medium; no Internet access is needed for it.")
+        elif desktop == "tv":
+            warning += (" The Kodi media center (moth-tv) and its Debian "
+                        "packages are downloaded during installation; "
+                        "Internet access is required.")
         elif desktop != "deshell":
             warning += (f" The {desktop_name(desktop)} desktop is downloaded "
                         "from Debian during installation; Internet access is "
@@ -916,7 +946,7 @@ class InstallerWindow(Gtk.ApplicationWindow):
                 except ValueError:
                     pass
                 handle.write(f"LAYOUT={layout}\n")
-                desktop = self.desktop_combo.get_active_id() or "deshell"
+                desktop = self.desktop_combo.get_active_id() or default_desktop()
                 handle.write(f"DESKTOP={desktop}\n")
                 handle.write(
                     f"ENABLE_SSH={1 if self.ssh_switch.get_active() else 0}\n")

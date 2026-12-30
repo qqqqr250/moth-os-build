@@ -1,0 +1,15 @@
+#!/bin/sh
+# Install the MOTH TV launcher for deshell, Openbox and other desktop menus.
+set -e
+
+if [ -f /usr/share/moth/tv/moth-tv-kodi.desktop ]; then
+    install -d /usr/share/applications
+    install -m 0644 /usr/share/moth/tv/moth-tv-kodi.desktop \
+        /usr/share/applications/moth-tv-kodi.desktop
+fi
+
+if command -v update-desktop-database >/dev/null 2>&1; then
+    update-desktop-database /usr/share/applications >/dev/null 2>&1 || true
+fi
+
+exit 0

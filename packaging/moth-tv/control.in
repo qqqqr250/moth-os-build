@@ -1,0 +1,16 @@
+Package: moth-tv
+Version: @VERSION@
+Architecture: amd64
+Maintainer: MOTH OS <qqqqr250@users.noreply.github.com>
+Installed-Size: @SIZE@
+Depends: @DEPENDS@
+Section: misc
+Priority: optional
+Homepage: https://github.com/qqqqr250/moth-os
+Description: MOTH OS TV media-center edition
+ Kodi 20 media center with MOTH OS branding, auto-start on tty1, and
+ exit to the Openbox + deshell desktop with a terminal. Supports
+ HDMI-CEC, infrared remotes (ir-keytable and LIRC) and game controllers,
+ and includes IPTV Simple Client plus the Adaptive, RTMP and FFmpegDirect
+ inputstream addons. Installs on amd64 MOTH OS systems; the dedicated
+ moth-13-amd64-tv.iso carries the complete stack for offline use.

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=MOTH TV (Kodi)
+GenericName=Media center
+Comment=MOTH OS TV: Kodi media center, IPTV, CEC and remote control
+Exec=moth-tv-kodi
+Icon=/usr/share/moth/tv/moth-tv.png
+Terminal=false
+Categories=AudioVideo;Video;Player;
+Keywords=kodi;tv;media;video;music;iptv;cec;remote;

@@ -6,7 +6,9 @@ graphical desktop: Xorg + Openbox + the deshell shell by default; KDE Plasma,
 GNOME, Cinnamon, MATE, Budgie, UKUI, Xfce, LXQt, LXDE, Enlightenment, Sugar and
 Window Maker + GNUstep can be chosen at install time. On amd64, the Yami
 Wayland shell (on sway) is also offered; these choices need Internet access
-and more disk space.
+and more disk space. The dedicated amd64 **MOTH OS TV** ISO
+(`moth-13-amd64-tv.iso`) is the media-center edition: Kodi 20 auto-starts on
+the TV with MOTH branding and exits to Openbox + deshell with a terminal.
 
 Version 13 keeps the 12.x base and the deshell desktop, and adds the
 unified MOTH "moth" look: a low-glare night palette with moon-white text and a
@@ -20,6 +22,8 @@ and the `mothctl` control center (`cocoon`, `lamp`, `dim`). Packages from the
 - user `user`, password `live`, autologin on tty1, passwordless `sudo`
 - consoles: tty1 and tty2–6 (Ctrl+Alt+F2 … F6)
 - desktop: run `startx` on tty1 (X + Openbox + deshell; 512 MB RAM recommended)
+- MOTH OS TV ISO (amd64): tty1 logs in and starts Kodi automatically; exit
+  Kodi to reach Openbox + deshell and a terminal (1 GB RAM recommended)
 
 ## Desktop
 
@@ -31,7 +35,10 @@ console. The live medium stays on the text console: log in and run
 startx
 ```
 
-The default desktop is Openbox + deshell. The installers can also install
+The default desktop is Openbox + deshell. On amd64 the installers also offer
+**MOTH OS TV (Kodi)** (`DESKTOP=tv`), which is included and preselected on the
+dedicated TV ISO and downloaded from the MOTH OS repository plus Debian on a
+normal amd64 ISO. The installers can also install
 KDE Plasma, GNOME, Cinnamon, MATE, Budgie, UKUI, Xfce, LXQt, LXDE,
 Enlightenment, Sugar or Window Maker + GNUstep from Debian; those choices need
 Internet access during installation. Other desktop environments from the wider
@@ -69,6 +76,51 @@ wallpaper/display settings, Lock Screen and the power actions). Programs found
 in the launcher include Terminal, PCManFM and, on the live medium, "Install
 MOTH OS to disk". Log out from the panel power menu or the desktop menu, or
 switch back to a text console with Ctrl+Alt+F2.
+
+### MOTH OS TV (Kodi, amd64 only)
+
+The media-center session runs Kodi 20 (`kodi`, bookworm 20.1) inside the normal
+X11 session: `xinitrc` starts Openbox with the MOTH config and deshell
+underneath, then `moth-tv-kodi` runs `kodi --fullscreen` on top. Exiting Kodi
+leaves the Openbox + deshell desktop and terminal available; relaunch Kodi from
+the launcher, the Openbox menu entry **MOTH TV (Kodi)**, or
+`moth-tv-kodi` in a terminal. From a text console `moth-tv-kodi` (or `startx`
+with `DESKTOP=tv`) starts the TV session. Logging out of deshell returns to the
+tty1 console; Ctrl+Alt+F2 gives a console while the TV session runs.
+
+The `moth-tv` metapackage (amd64) depends on `moth-base`, `moth-desktop` and
+the Kodi stack: `kodi`, `kodi-pvr-iptvsimple`, `kodi-inputstream-adaptive`,
+`kodi-inputstream-rtmp`, `kodi-inputstream-ffmpegdirect`,
+`kodi-peripheral-joystick`, `kodi-visualization-spectrum`, `libcec6`,
+`cec-utils`, `ir-keytable`, `lirc`, `lirc-x`, `evtest` and `joystick`. It does
+not pull in a browser, so the TV stays lean; the dedicated TV ISO is
+browser-free (links2/w3m stay available; `sudo apt install moth-browser` adds
+Helium), while Helium remains on the normal amd64 ISO. On the TV ISO all of
+this is preinstalled in the squashfs and the live user's Kodi data is seeded
+with the MOTH splash at
+`~/.kodi/media/splash.jpg`; `moth-tv-kodi` also seeds it on first run for other
+users. Kodi stores its settings under `~/.kodi` (or `$KODI_DATA`), which
+persists with the rest of the system on an installed disk and on live
+persistence.
+
+Remote and media notes:
+
+- **HDMI-CEC**: Kodi's built-in CEC adapter support uses `libcec6`; test the
+  adapter from a terminal with `cec-client -l` and `cec-client -m` (or use
+  Kodi's Settings -> System -> Input -> Peripherals -> CEC Adapter).
+- **Infrared remotes**: kernel rc-core remotes are handled by `ir-keytable`
+  (default keymaps in `/etc/rc_maps.cfg`; test events with `ir-keytable -t`
+  or `evtest`). `lirc`/`lirc-x` (`lircd`, `irxevent`, `irw`) are installed for
+  serial/LIRC remotes and traditional key mapping. A remote that presents as a
+  keyboard/consumer-control device works with Kodi directly.
+- **Controllers**: `kodi-peripheral-joystick` plus `joystick`/`evtest` support
+  gamepads and joysticks.
+- **TV and streaming**: `kodi-pvr-iptvsimple` provides IPTV Simple Client for
+  M3U/EPG playlists; the Adaptive, RTMP and FFmpegDirect inputstream addons are
+  included for HLS/MPEG-DASH and RTMP streams. Android TV/DRM streaming apps
+  are not part of the edition.
+- **Kodi data**: enable IPTV Simple Client, skins and add-ons in Kodi's
+  Settings/Add-ons as usual; configuration lives in `~/.kodi`.
 
 The panel uses the MOTH palette: charcoal night backdrop, moon-white text and
 an amber lamp accent. It includes a **memory-pressure indicator** showing used
@@ -349,6 +401,8 @@ applies one (`--dry-run` only prints the plan). `sudo mothctl lamp` (or the
 Two metapackages describe the two everyday roles of a MOTH machine:
 `moth-lamp` (the low-power CLI scenario: `moth-base` plus `lamp`/`dim`) and
 `moth-desk` (`moth-base` + `moth-desktop` + `moth-browser`, the full desktop).
+A third, `moth-tv` (amd64 only), adds the Kodi media center and the CEC/IR/
+controller stack on top of `moth-base` + `moth-desktop`.
 
 ## Persistence: `cocoon`
 
@@ -384,7 +438,8 @@ launcher, restart the desktop session: deshell scans applications at startup.
 The repository packages are:
 
 For new installs: `moth-base`, `moth-desktop`, `moth-browser`, `moth-keyring`,
-`moth-repo`, `moth-lamp`, `moth-desk`. `moth-repo` depends on `moth-keyring`.
+`moth-repo`, `moth-lamp`, `moth-desk`, and `moth-tv` (amd64 media-center
+edition). `moth-repo` depends on `moth-keyring`.
 
 The repository `Release` is signed by the archive key; the identity and
 fingerprint are deliberately unchanged from the 12.x series:
@@ -442,14 +497,19 @@ with Secure Boot enabled; on BIOS it installs GRUB to the MBR as before.
 The same options — desktop environment, automatic desktop login, SSH and LUKS
 encryption — are available in the wizard.
 
-The desktop environment defaults to the included Openbox + deshell. Choosing
-KDE Plasma, GNOME, Cinnamon, MATE, Budgie, UKUI, Xfce, LXQt, LXDE,
-Enlightenment, Sugar or Window Maker + GNUstep downloads it from Debian during
-installation, so it needs Internet access in the live session. No
-display manager is installed; the chosen session still starts through the tty1
-autologin and `startx`. On amd64, Yami (Wayland on sway) is also offered; it
-needs Internet access and more disk space, its shell is downloaded from GitHub
-during installation, and it starts with `sway` instead of `startx`.
+The desktop environment defaults to the included Openbox + deshell. On the
+dedicated amd64 TV ISO, MOTH OS TV (Kodi) is included as well and preselected;
+choosing it installs offline from the medium. On a normal amd64 ISO, MOTH OS TV
+downloads `moth-tv` from the MOTH OS repository and Kodi from Debian, so it
+needs Internet access. Choosing KDE Plasma, GNOME, Cinnamon, MATE, Budgie,
+UKUI, Xfce, LXQt, LXDE, Enlightenment, Sugar or Window Maker + GNUstep
+downloads it from Debian during installation, so it needs Internet access in
+the live session. No display manager is installed; the chosen session still
+starts through the tty1 autologin and `startx`. On amd64, Yami (Wayland on
+sway) is also offered; it needs Internet access and more disk space, its shell
+is downloaded from GitHub during installation, and it starts with `sway`
+instead of `startx`. The TV choice is hidden and rejected on i386, which does
+not carry Kodi.
 
 On the console, run:
 

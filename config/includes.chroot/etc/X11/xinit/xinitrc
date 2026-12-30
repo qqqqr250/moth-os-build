@@ -11,7 +11,8 @@ fi
 
 # The installer writes the selected desktop here: deshell (default), plasma,
 # gnome, cinnamon, mate, budgie, ukui, xfce, lxqt, lxde, enlightenment, sugar,
-# wmaker, or yami (Wayland/sway, which is not started by startx).
+# wmaker, tv (Kodi media center, amd64), or yami (Wayland/sway, which is not
+# started by startx).
 DESKTOP=deshell
 if [ -r /etc/moth/desktop ]; then
     # shellcheck disable=SC1091
@@ -19,7 +20,7 @@ if [ -r /etc/moth/desktop ]; then
 fi
 DESKTOP="${DESKTOP:-deshell}"
 case "$DESKTOP" in
-    deshell|plasma|gnome|cinnamon|mate|budgie|ukui|xfce|lxqt|lxde|enlightenment|sugar|wmaker) ;;
+    deshell|plasma|gnome|cinnamon|mate|budgie|ukui|xfce|lxqt|lxde|enlightenment|sugar|wmaker|tv) ;;
     yami)
         echo "MOTH OS: Yami ($DESKTOP) is a Wayland session (sway), not X11; log in on tty1 and run 'sway' instead of startx." >&2
         exit 1
@@ -108,7 +109,7 @@ fi
 # XDG autostart, so start the agent here for the desktops that do not ship
 # their own agent (LXQt, MATE, Cinnamon, Plasma and GNOME start theirs).
 case "$DESKTOP" in
-    deshell|xfce|lxde|enlightenment|sugar|wmaker)
+    deshell|tv|xfce|lxde|enlightenment|sugar|wmaker)
         if command -v lxpolkit >/dev/null 2>&1; then
             lxpolkit >/dev/null 2>&1 &
         fi
@@ -141,6 +142,57 @@ exec_desktop() {
 }
 
 case "$DESKTOP" in
+    tv)
+        export XDG_CURRENT_DESKTOP=deshell
+        export XDG_SESSION_DESKTOP=moth-tv
+        export DESKTOP_SESSION=moth-tv
+        # Plain dark root while deshell draws its wallpaper.
+        xsetroot -solid '#0b0d10' 2>/dev/null || true
+
+        if [ -r /etc/xdg/moth/openbox/rc.xml ]; then
+            openbox --config-file /etc/xdg/moth/openbox/rc.xml &
+        else
+            openbox &
+        fi
+        OB_PID=$!
+
+        # Wait for Openbox to own the screen before mapping the desktop.
+        i=0
+        while [ "$i" -lt 100 ]; do
+            if xprop -root -notype _NET_SUPPORTING_WM_CHECK 2>/dev/null | grep -q 'window id'; then
+                break
+            fi
+            i=$((i + 1))
+            sleep 0.1
+        done
+
+        # Keep the MOTH desktop alive underneath Kodi. When Kodi exits, the
+        # Openbox + deshell desktop (launcher, terminal, files, settings) is
+        # already there; MOTH TV can be relaunched from the launcher or the
+        # Openbox menu.
+        DS_PID=""
+        if command -v deshell >/dev/null 2>&1; then
+            deshell &
+            DS_PID=$!
+        fi
+
+        if command -v moth-tv-kodi >/dev/null 2>&1; then
+            moth-tv-kodi || true
+            echo "MOTH OS TV: Kodi has exited. Relaunch it from the launcher or menu; close the desktop session to return to the console."
+        else
+            echo "MOTH OS TV: moth-tv-kodi is missing; install moth-tv." >&2
+        fi
+
+        # Stay in the desktop until deshell exits (log out from its power
+        # menu). If deshell is unavailable, keep Openbox running instead.
+        if [ -n "$DS_PID" ]; then
+            wait "$DS_PID" || true
+        else
+            wait "$OB_PID" || true
+        fi
+        kill "$OB_PID" 2>/dev/null || true
+        wait "$OB_PID" 2>/dev/null || true
+        ;;
     deshell)
         export XDG_CURRENT_DESKTOP=deshell
         export XDG_SESSION_DESKTOP=deshell

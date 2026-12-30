@@ -271,8 +271,19 @@ else
 fi
 
 # --- desktop environment ---
+# The dedicated TV ISO preselects its included Kodi media center; playing with
+# the menu still allows installing any other desktop from the network.
+DESKTOP_DEFAULT="deshell"
+if [ -f /etc/moth/live-tv ] && [ "$(dpkg --print-architecture)" = amd64 ]; then
+    DESKTOP_DEFAULT="tv"
+fi
 DESKTOP_MENU=(
     "deshell" "Openbox + deshell (included, lightest)"
+)
+if [ "$(dpkg --print-architecture)" = amd64 ]; then
+    DESKTOP_MENU+=("tv" "MOTH OS TV: Kodi media center (amd64 only)")
+fi
+DESKTOP_MENU+=(
     "plasma" "KDE Plasma (full-featured, heavy)"
     "gnome" "GNOME (heavy, 2 GB+ RAM)"
     "cinnamon" "Cinnamon (modern desktop)"
@@ -289,9 +300,9 @@ DESKTOP_MENU=(
 if [ "$(dpkg --print-architecture)" = amd64 ]; then
     DESKTOP_MENU+=("yami" "Yami (Wayland/sway, amd64 only, heavy)")
 fi
-DESKTOP="$(whiptail --title "$TITLE" --menu \
-    "Desktop environment for the installed system.\n\nOpenbox + deshell is included on this medium. The other desktops (and the Yami shell) are downloaded during installation and need Internet access." \
-    24 78 11 \
+DESKTOP="$(whiptail --title "$TITLE" --default-item "$DESKTOP_DEFAULT" --menu \
+    "Desktop environment for the installed system.\n\nOpenbox + deshell is included on this medium; on the amd64 TV ISO, MOTH OS TV (Kodi) is included too. The other desktops (and Yami, or MOTH TV on a normal ISO) are downloaded during installation and need Internet access." \
+    24 78 12 \
     "${DESKTOP_MENU[@]}" \
     3>&1 1>&2 2>&3)" || exit 0
 
@@ -453,6 +464,7 @@ desktop_env_label() {
         sugar)         echo "Sugar" ;;
         wmaker)        echo "Window Maker + GNUstep" ;;
         yami)          echo "Yami" ;;
+        tv)            echo "MOTH OS TV (Kodi)" ;;
         *)             echo "$1" ;;
     esac
 }
@@ -509,6 +521,14 @@ desktop_env_packages() {
             ;;
         wmaker)
             echo "wmaker wmaker-utils gnustep"
+            ;;
+        tv)
+            # Kodi media center plus the CEC/IR/controller stack and the MOTH
+            # TV session files. On the TV ISO these are already installed in
+            # the squashfs, so the install runs offline; on a normal amd64 ISO
+            # apt fetches moth-tv from the MOTH OS repository and the Kodi
+            # stack from Debian.
+            echo "moth-tv"
             ;;
         yami)
             # Wayland stack for the Yami shell on sway. Yami's own package set,
@@ -788,19 +808,37 @@ install_desktop_environment() {
     DESKTOP_PACKAGES="$(desktop_env_packages "$DESKTOP")"
     [ -n "$DESKTOP_PACKAGES" ] || die "Unsupported desktop environment: $DESKTOP"
 
-    status "Installing $DESKTOP_NAME from Debian (needs Internet) ..." 74
-    prepare_target_apt
-    if ! chroot "$MNT" env DEBIAN_FRONTEND=noninteractive apt-get update \
-        >/dev/null 2>&1; then
-        die "Cannot refresh package lists to install $DESKTOP_NAME; check the network or choose the included Openbox + deshell desktop."
+    # MOTH OS TV is already part of the dedicated TV ISO's squashfs. Detect
+    # that complete install (dpkg status plus the Kodi and MOTH TV launchers)
+    # and skip apt entirely so the TV choice works offline.
+    local need_install=1
+    if [ "$DESKTOP" = tv ] &&
+       [ -x "$MNT/usr/bin/kodi" ] &&
+       [ -x "$MNT/usr/bin/moth-tv-kodi" ] &&
+       [ "$(chroot "$MNT" dpkg-query -W -f='${Status}' moth-tv 2>/dev/null || true)" = "install ok installed" ]; then
+        need_install=0
+        status "Enabling $DESKTOP_NAME (included on this TV medium) ..." 74
     fi
-    # --no-install-recommends keeps old machines lean and prevents a display
-    # manager (lightdm/sddm/gdm3) from replacing the tty1 autologin session.
-    if ! chroot "$MNT" env DEBIAN_FRONTEND=noninteractive apt-get -y \
-        -o Dpkg::Options::=--force-confdef \
-        -o Dpkg::Options::=--force-confold \
-        --no-install-recommends install $DESKTOP_PACKAGES >/dev/null 2>&1; then
-        die "Cannot install $DESKTOP_NAME. Check the network and free disk space, or choose Openbox + deshell."
+
+    if [ "$need_install" = 1 ]; then
+        if [ "$DESKTOP" = tv ]; then
+            status "Installing $DESKTOP_NAME from the MOTH OS repository and Debian (needs Internet) ..." 74
+        else
+            status "Installing $DESKTOP_NAME from Debian (needs Internet) ..." 74
+        fi
+        prepare_target_apt
+        if ! chroot "$MNT" env DEBIAN_FRONTEND=noninteractive apt-get update \
+            >/dev/null 2>&1; then
+            die "Cannot refresh package lists to install $DESKTOP_NAME; check the network or choose the included Openbox + deshell desktop."
+        fi
+        # --no-install-recommends keeps old machines lean and prevents a display
+        # manager (lightdm/sddm/gdm3) from replacing the tty1 autologin session.
+        if ! chroot "$MNT" env DEBIAN_FRONTEND=noninteractive apt-get -y \
+            -o Dpkg::Options::=--force-confdef \
+            -o Dpkg::Options::=--force-confold \
+            --no-install-recommends install $DESKTOP_PACKAGES >/dev/null 2>&1; then
+            die "Cannot install $DESKTOP_NAME. Check the network and free disk space, or choose Openbox + deshell."
+        fi
     fi
     # Cinnamon and Yami pull NetworkManager in (Yami's package set names it);
     # MOTH OS uses dhcpcd, so mask NetworkManager offline in the target (which
@@ -835,10 +873,19 @@ install_desktop_environment() {
             die "Yami needs kitty, but it is missing from the installed system."
         install_yami_shell
     fi
+    if [ "$DESKTOP" = tv ]; then
+        [ -x "$MNT/usr/bin/kodi" ] ||
+            die "MOTH OS TV needs kodi, but it is missing from the installed system."
+        [ -x "$MNT/usr/bin/moth-tv-kodi" ] ||
+            die "MOTH OS TV needs moth-tv-kodi, but it is missing from the installed system."
+        [ -f "$MNT/usr/share/applications/moth-tv-kodi.desktop" ] ||
+            die "MOTH OS TV launcher is missing from the installed system."
+    fi
     # Verify the session launcher made it in, so a broken install fails here
     # rather than at the first graphical login.
     local launcher=""
     case "$DESKTOP" in
+        tv)            launcher=/usr/bin/kodi ;;
         xfce)          launcher=/usr/bin/startxfce4 ;;
         lxde)          launcher=/usr/bin/startlxde ;;
         lxqt)          launcher=/usr/bin/startlxqt ;;
@@ -913,9 +960,9 @@ fi
 
 case "$DESKTOP" in
     deshell|plasma|gnome|cinnamon|mate|budgie|ukui|xfce|lxqt|lxde|enlightenment|sugar|wmaker) ;;
-    yami)
+    yami|tv)
         if [ "$(dpkg --print-architecture)" != amd64 ]; then
-            die "Yami needs an amd64 system (x86_64). Choose another desktop, such as Openbox + deshell."
+            die "MOTH OS TV and Yami need an amd64 system (x86_64). Choose another desktop, such as Openbox + deshell."
         fi
         ;;
     *) die "Invalid desktop environment: $DESKTOP" ;;
@@ -1180,6 +1227,10 @@ EOF
 
 # Installed systems use password-based sudo, not the live passwordless rule.
 rm -f "$MNT/etc/sudoers.d/moth-live"
+# The live-TV marker belongs to the live medium only; the installed system
+# uses /etc/moth/installed (automatic login) and /etc/moth/desktop (the
+# desktop chosen above, tv for the Kodi session).
+rm -f "$MNT/etc/moth/live-tv"
 
 printf 'user:%s\n' "$PASS1" | chroot "$MNT" chpasswd || die "Cannot set the user password."
 
@@ -1187,11 +1238,13 @@ printf 'user:%s\n' "$PASS1" | chroot "$MNT" chpasswd || die "Cannot set the user
 # record it for /etc/X11/xinit/xinitrc.
 install_desktop_environment
 
-case "$(dpkg --print-architecture)" in
-    amd64) BROWSER_NAME="Helium" ;;
-    i386)  BROWSER_NAME="Firefox ESR" ;;
-    *)     BROWSER_NAME="none" ;;
-esac
+if [ -x "$MNT/opt/helium/helium" ]; then
+    BROWSER_NAME="Helium"
+elif command -v firefox-esr >/dev/null 2>&1; then
+    BROWSER_NAME="Firefox ESR"
+else
+    BROWSER_NAME="none   (links2/w3m; sudo apt install moth-browser adds Helium)"
+fi
 if [ "$UEFI" = 1 ]; then
     BOOT_LINE="UEFI (Secure Boot)"
 else

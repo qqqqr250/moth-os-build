@@ -1,0 +1,39 @@
+#!/bin/sh
+# Start Kodi (MOTH OS TV) inside the current X11 session.
+#
+# The TV session starts Openbox + deshell first and runs this wrapper on top.
+# Exiting Kodi returns to that desktop, where this command can be launched
+# again from the launcher or the Openbox menu. Run from a text console and it
+# starts the TV X session with startx instead.
+set -e
+
+if [ -z "${DISPLAY:-}" ]; then
+    if [ -z "${MOTH_TV_NO_STARTX:-}" ]; then
+        exec startx
+    fi
+    echo "MOTH OS TV: Kodi needs an X11 display; run 'startx' or launch MOTH TV from the desktop." >&2
+    exit 1
+fi
+
+if ! command -v kodi >/dev/null 2>&1; then
+    echo "MOTH OS TV: Kodi is not installed. Install it with: sudo apt install moth-tv" >&2
+    exit 1
+fi
+
+# Seed MOTH branding into Kodi's per-user data on first run. Kodi shows
+# special://home/media/splash.jpg (or .png) at startup and keeps its settings
+# in ~/.kodi, so live persistence and installed systems both keep them.
+KODI_HOME="${KODI_DATA:-$HOME/.kodi}"
+if [ ! -f "$KODI_HOME/media/splash.jpg" ] &&
+   [ ! -f "$KODI_HOME/media/splash.png" ]; then
+    seed="/usr/share/moth/tv/kodi/media/splash.jpg"
+    if [ -f "$seed" ]; then
+        install -d "$KODI_HOME/media"
+        install -m 0644 "$seed" "$KODI_HOME/media/splash.jpg"
+    fi
+fi
+
+# Debian's /usr/bin/kodi wrapper restarts Kodi on exit code 65 (application
+# restart) and keeps its crash log. --fullscreen makes Kodi own the TV screen;
+# it runs under Openbox in the existing X session, not kodi-standalone.
+exec kodi --fullscreen "$@"

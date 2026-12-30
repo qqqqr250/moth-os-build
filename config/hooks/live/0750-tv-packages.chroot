@@ -1,0 +1,61 @@
+#!/bin/sh
+# MOTH OS TV edition: install the Kodi media center and remote stack from
+# Debian before 0800-moth-packages.chroot installs the locally built moth-tv
+# metapackage, so all of its dependencies are already in place.
+set -e
+export DEBIAN_FRONTEND=noninteractive
+
+# Only the dedicated TV build stages moth-tv_*.deb (normal amd64 images exclude
+# it because their squashfs does not carry the Kodi stack).
+if ! ls /var/cache/moth-debs/moth-tv_*.deb >/dev/null 2>&1; then
+    echo "tv packages: no moth-tv package staged, skipping"
+    exit 0
+fi
+
+# Kodi and the local media stack. --no-install-recommends matches the rest of
+# the image (no display manager, no extra desktop); the IPTV/inputstream
+# addons are named explicitly because kodi-pvr-iptvsimple only Recommends
+# them. libcec6/cec-utils drive HDMI-CEC, ir-keytable and lirc cover infrared
+# remotes, and joystick/evtest help test controllers and input devices.
+apt-get -o Acquire::Retries=3 update >/dev/null 2>&1 || true
+apt-get install -y --no-install-recommends \
+    kodi \
+    kodi-pvr-iptvsimple \
+    kodi-inputstream-adaptive \
+    kodi-inputstream-rtmp \
+    kodi-inputstream-ffmpegdirect \
+    kodi-peripheral-joystick \
+    kodi-visualization-spectrum \
+    libcec6 \
+    cec-utils \
+    ir-keytable \
+    lirc \
+    lirc-x \
+    evtest \
+    joystick
+
+# No display manager may compete with the tty1 TV session.
+for dm in lightdm sddm gdm3; do
+    systemctl disable "$dm.service" >/dev/null 2>&1 || true
+done
+
+# Normalize the TV live session state. /etc/moth/live-tv marks this live
+# medium for tty1 Kodi autostart; the disk installer removes it from the
+# target and writes the desktop chosen there. /etc/moth/desktop is read by
+# xinitrc for the live startx session.
+install -d /etc/moth
+printf 'DESKTOP=tv\n' > /etc/moth/desktop
+chmod 0644 /etc/moth/desktop
+: > /etc/moth/live-tv
+chmod 0644 /etc/moth/live-tv
+
+# Seed the live user's Kodi data with the MOTH splash and launcher config so
+# the first live start already looks like MOTH OS TV.
+if [ -d /home/user ]; then
+    install -d -o user -g user /home/user/.kodi/media
+    install -o user -g user -m 0644 \
+        /usr/share/moth/tv/kodi/media/splash.jpg \
+        /home/user/.kodi/media/splash.jpg
+fi
+
+echo "tv packages: Kodi stack and MOTH OS TV session installed"

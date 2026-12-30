@@ -1,10 +1,13 @@
-# Boot an installed MOTH OS straight into the desktop on tty1.
+# Boot an installed MOTH OS straight into the desktop on tty1, and boot the
+# dedicated MOTH OS TV live medium straight into Kodi (its /etc/moth/live-tv
+# marker).
 #
-# The live session also autologins on tty1, but it has no
-# /etc/moth/installed marker, so it stays on the text console. On an
-# installed system Ctrl+Alt+F2 gives a console; logging out of deshell returns
-# to the tty1 shell. Openbox/deshell and the X11 desktops start with startx;
-# Yami is a Wayland session and starts sway directly.
+# The normal live session also autologins on tty1, but it has neither
+# /etc/moth/installed nor /etc/moth/live-tv, so it stays on the text console.
+# On an installed system Ctrl+Alt+F2 gives a console; logging out of deshell
+# returns to the tty1 shell. Openbox/deshell and the X11 desktops (including
+# MOTH TV) start with startx; Yami is a Wayland session and starts sway
+# directly.
 # Yami (and other per-user tools) install into ~/.local/bin; make them
 # reachable in the login shell and the session it starts.
 if [ -d "$HOME/.local/bin" ]; then
@@ -42,7 +45,7 @@ if [ -z "${MOTH_NO_AUTOSTART:-}" ] &&
    [ -z "${DISPLAY:-}" ] && [ -z "${WAYLAND_DISPLAY:-}" ] &&
    [ -z "${SWAYSOCK:-}" ] &&
    [ "$(id -u)" -ne 0 ] &&
-   [ -e /etc/moth/installed ] &&
+   { [ -e /etc/moth/installed ] || [ -e /etc/moth/live-tv ]; } &&
    [ "$(tty 2>/dev/null)" = /dev/tty1 ]; then
     if [ "$MOTH_DESKTOP" = yami ]; then
         if command -v sway >/dev/null 2>&1; then

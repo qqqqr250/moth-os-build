@@ -8,6 +8,9 @@
                 file:///usr/share/openbox/menu.xsd">
 
 <menu id="root-menu" label="MOTH OS">
+  <item label="MOTH TV (Kodi)">
+    <action name="Execute"><command>moth-tv-kodi</command></action>
+  </item>
   <item label="Terminal">
     <action name="Execute"><command>xterm -ls -fa Monospace -fs 11</command></action>
   </item>

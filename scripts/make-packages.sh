@@ -78,6 +78,7 @@ build() {
              usr/bin/moth-language usr/bin/moth-settings \
              usr/bin/moth-installer \
              usr/lib/moth/live-installer-setup \
+             usr/bin/moth-tv-kodi \
              usr/bin/moth-store usr/lib/moth/moth-store-helper \
              usr/lib/moth/moth-wifi-scan \
              usr/lib/moth/moth-wifi-connect-ui \
@@ -232,6 +233,18 @@ build moth-lamp all "moth-base (>= $VERSION)"
 stage_common moth-desk
 build moth-desk all \
     "moth-base (>= $VERSION), moth-desktop (>= $VERSION), moth-browser (>= $VERSION)"
+
+# ---- moth-tv (amd64 TV media-center edition) -----------------------------
+# Kodi 20 from bookworm plus CEC, infrared remote and controller support. The
+# browser stays optional (moth-tv does not depend on moth-browser); the TV ISO
+# carries this package and the Kodi stack, and the installer offers it as the
+# amd64-only "tv" desktop choice.
+add moth-tv \
+    usr/bin/moth-tv-kodi \
+    usr/share/moth/tv
+stage_common moth-tv
+build moth-tv amd64 \
+    "moth-base (>= $VERSION), moth-desktop (>= $VERSION), kodi (>= 2:20.0), kodi-pvr-iptvsimple, kodi-inputstream-adaptive, kodi-inputstream-rtmp, kodi-inputstream-ffmpegdirect, kodi-peripheral-joystick, kodi-visualization-spectrum, libcec6, cec-utils, ir-keytable, lirc, lirc-x, evtest, joystick"
 
 # ---- legacy 12.x transitional package names ------------------------------
 # Empty packages at 13.0.0 so `apt upgrade` moves from the 12.x package names
