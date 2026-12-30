@@ -9,6 +9,7 @@ fresh live session with no network has an obvious way to connect.
 from __future__ import annotations
 
 import logging
+import os
 import shutil
 import subprocess
 
@@ -58,6 +59,22 @@ def read_devices() -> list[dict[str, str]]:
     if proc.returncode != 0:
         return []
     return netmode.parse_nmcli_devices(proc.stdout)
+
+
+def settings_argv() -> list[str] | None:
+    """Command that opens a graphical network settings window, if available."""
+    if os.path.exists(MOTH_SETTINGS):
+        return [MOTH_SETTINGS, "wifi"]
+    if shutil.which("nm-connection-editor"):
+        return ["nm-connection-editor"]
+    return None
+
+
+def nmtui_argv() -> list[str] | None:
+    """Command that opens nmtui in a terminal, if both are available."""
+    if shutil.which(XTERM) and shutil.which("nmtui"):
+        return [XTERM, "-T", "MOTH Network", "-e", "nmtui"]
+    return None
 
 
 def connection_state() -> tuple[str, str, str]:
@@ -125,10 +142,12 @@ class Net(Gtk.Button):
         self._details.get_style_context().add_class("dim-label")
         card.pack_start(self._details, False, False, 0)
 
-        for label, callback in (
-            ("Network settings", self._open_settings),
-            ("Wi-Fi setup (nmtui)", self._open_nmtui),
-        ):
+        actions = []
+        if settings_argv() is not None:
+            actions.append(("Network settings", self._open_settings))
+        if nmtui_argv() is not None:
+            actions.append(("Wi-Fi setup (nmtui)", self._open_nmtui))
+        for label, callback in actions:
             button = Gtk.Button(label=label)
             button.connect("clicked", lambda _b, cb=callback: cb())
             card.pack_start(button, False, False, 0)
@@ -146,12 +165,15 @@ class Net(Gtk.Button):
 
     def _open_settings(self) -> None:
         self._popup.popdown()
-        self._spawn([MOTH_SETTINGS, "wifi"])
+        argv = settings_argv()
+        if argv is not None:
+            self._spawn(argv)
 
     def _open_nmtui(self) -> None:
         self._popup.popdown()
-        if shutil.which(XTERM) and shutil.which("nmtui"):
-            self._spawn([XTERM, "-T", "MOTH Network", "-e", "nmtui"])
+        argv = nmtui_argv()
+        if argv is not None:
+            self._spawn(argv)
 
     @staticmethod
     def _spawn(argv: list[str]) -> None:
