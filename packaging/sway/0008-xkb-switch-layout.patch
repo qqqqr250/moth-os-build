@@ -1,28 +1,26 @@
 Description: xkb_switch_layout: compute target layouts before switching
  sway 1.7's xkb_switch_layout walks the input devices and computes a
  relative "next"/"prev" layout from the current state of each device in
- turn. Keyboards that share a wlr_keyboard_group share their layout state,
- so with two grouped keyboard devices the first switch advances the layout
- and the second sees the new index and switches back, leaving the layout
- unchanged. Yami's panel layout switcher sends
- "input type:keyboard xkb_switch_layout next" and does not work with more
- than one keyboard device (for example an internal AT keyboard plus a USB
- one or the Power Button).
+ turn. Keyboards that share a wlr_keyboard_group share their layout state:
+ switching a device keyboard's layout notifies the group, which syncs the
+ new layout to every device in the group. With two grouped keyboards the
+ first switch advances the layout and the second sees the new index and
+ switches back, leaving the layout unchanged. Yami's panel layout switcher
+ sends "input type:keyboard xkb_switch_layout next" and did not work with
+ more than one keyboard device (for example an internal AT keyboard plus a
+ USB one or the Power Button).
  Compute every device's target layout index first and apply the switches
- in a second pass, as upstream sway 1.8 does. Also look up the keyboard
- through wlr_keyboard_from_input_device(), which resolves grouped devices
- to the group keyboard whose layout is actually shared.
+ in a second pass, as upstream sway 1.8 does. bookworm's wlroots 0.15 has
+ no wlr_keyboard_from_input_device() helper, so keep the device keyboard
+ pointer that sway 1.7 already uses; the group modifier listener takes
+ care of propagating it.
 Author: MOTH OS <qqqqr250@users.noreply.github.com>
 Forwarded: not-needed
 Last-Update: 2026-12-30
 ---
 --- a/sway/commands/input/xkb_switch_layout.c
 +++ b/sway/commands/input/xkb_switch_layout.c
-@@ -1,9 +1,15 @@
- #define _POSIX_C_SOURCE 200809L
- #include <assert.h>
-+#include <wlr/interfaces/wlr_keyboard.h>
- #include "sway/config.h"
+@@ -4,6 +4,11 @@
  #include "sway/commands.h"
  #include "sway/input/input-manager.h"
  #include "log.h"
@@ -34,7 +32,7 @@ Last-Update: 2026-12-30
  
  static void switch_layout(struct wlr_keyboard *kbd, xkb_layout_index_t idx) {
  	xkb_layout_index_t num_layouts = xkb_keymap_num_layouts(kbd->keymap);
-@@ -28,10 +34,10 @@
+@@ -28,10 +33,10 @@
  	return layout_idx;
  }
  
@@ -47,7 +45,7 @@ Last-Update: 2026-12-30
  }
  
  struct cmd_results *input_cmd_xkb_switch_layout(int argc, char **argv) {
-@@ -66,6 +72,18 @@
+@@ -66,6 +71,18 @@
  		relative = 0;
  	}
  
@@ -66,7 +64,7 @@ Last-Update: 2026-12-30
  	struct sway_input_device *dev;
  	wl_list_for_each(dev, &server.input->devices, link) {
  		if (strcmp(ic->identifier, "*") != 0 &&
-@@ -76,12 +94,22 @@
+@@ -76,12 +93,22 @@
  		if (dev->wlr_device->type != WLR_INPUT_DEVICE_KEYBOARD) {
  			continue;
  		}
@@ -74,7 +72,7 @@ Last-Update: 2026-12-30
 +		struct xkb_switch_layout_action *action =
 +			&actions[actions_len++];
 +
-+		action->keyboard = wlr_keyboard_from_input_device(dev->wlr_device);
++		action->keyboard = dev->wlr_device->keyboard;
  		if (relative) {
 -			switch_layout_relative(dev->wlr_device->keyboard, relative);
 +			action->layout = get_layout_relative(action->keyboard, relative);
