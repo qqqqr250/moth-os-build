@@ -994,7 +994,7 @@ class AboutPage(Page):
         self.pack(section("MOTH OS on the web"))
         links = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         for uri, label in (
-            ("https://qqqqr250.github.io/moth-os/", "Project page"),
+            ("http://moth.nl0.net/", "Project page"),
             ("https://github.com/qqqqr250/moth-os", "Source and releases"),
             ("https://github.com/qqqqr250/moth-verification", "Verification logs"),
         ):

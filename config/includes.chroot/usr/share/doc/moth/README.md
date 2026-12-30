@@ -584,5 +584,5 @@ desktop's own background activity.
 
 ## More
 
-- https://qqqqr250.github.io/moth-os/
+- http://moth.nl0.net/
 - https://github.com/qqqqr250/moth-os
