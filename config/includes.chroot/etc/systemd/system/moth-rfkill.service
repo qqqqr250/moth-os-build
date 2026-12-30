@@ -1,0 +1,13 @@
+[Unit]
+Description=Unblock Wi-Fi and Bluetooth radios
+Documentation=man:rfkill(8)
+Before=NetworkManager.service bluetooth.service
+After=systemd-udevd.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c 'command -v rfkill >/dev/null 2>&1 || exit 0; rfkill unblock wifi 2>/dev/null || true; rfkill unblock bluetooth 2>/dev/null || true'
+
+[Install]
+WantedBy=multi-user.target

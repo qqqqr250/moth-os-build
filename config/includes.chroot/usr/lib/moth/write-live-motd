@@ -47,8 +47,8 @@ cat > /etc/motd <<EOF
   Desktop:           startx   (Openbox + deshell, needs 512 MB RAM)
   Browser:           $BROWSER_NAME
   Install to disk:   sudo install-to-disk
-  Wi-Fi:             sudo wifi-connect "SSID" "password"
-  Network status:    ip -br a ; cat /etc/resolv.conf
+  Wi-Fi:             nmtui   (or: sudo wifi-connect "SSID" "password")
+  Network status:    nmcli device status ; ip -br a ; cat /etc/resolv.conf
   SSH:               disabled (sudo mothctl ssh on)
   Firewall:          default-deny inbound (mothctl firewall list)
   Low-RAM status:    mothctl mem     (or: sudo zramctl ; free -h)

@@ -324,9 +324,36 @@ A single page can be opened directly, for example `moth-settings display`.
 
 ## Network
 
+MOTH OS uses **NetworkManager** for wired and wireless networking, so Ethernet
+works as soon as a cable is plugged in and Wi-Fi reconnects automatically after
+the first successful connection. `wifi-connect` is a small wrapper around
+`nmcli` and is what Settings uses.
+
 ```sh
-ip -br a
+nmtui                            # text UI: activate Wi-Fi, pick an SSID, enter password
+nmcli device wifi list           # nearby networks
 sudo wifi-connect "SSID" "password"
+nmcli device status              # connection state and IP addresses
+ip -br a
+cat /etc/resolv.conf
+```
+
+If no wireless interface appears, check whether the driver and firmware
+loaded:
+
+```sh
+lspci -nnk | grep -A3 -i net     # card model and "Kernel driver in use"
+dmesg | grep -iE 'firmware|iwlwifi|rtw|mt79|ath'
+rfkill list                      # soft/hard blocks (moth-rfkill clears soft blocks)
+```
+
+If `dmesg` reports a missing firmware file, the card needs a newer
+`firmware-*` package or kernel than bookworm ships (common for very recent
+Wi-Fi 6E/7 laptops). A USB Ethernet adapter or phone USB tethering works
+immediately; on a live session, `sudo apt update` can install backports once
+any connection is available.
+
+```sh
 sudo mothctl ssh on              # allow tcp/22 and start sshd; or: >ssh in the launcher
 sudo mothctl ssh on --temp 30m   # temporary window, expires by itself
 ```

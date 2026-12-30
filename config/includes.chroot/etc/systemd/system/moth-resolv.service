@@ -1,6 +1,6 @@
 [Unit]
 Description=Ensure a usable /etc/resolv.conf before networking
-Before=dhcpcd.service network.target
+Before=NetworkManager.service network.target
 After=local-fs.target
 DefaultDependencies=no
 

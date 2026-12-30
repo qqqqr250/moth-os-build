@@ -1,8 +1,29 @@
 #!/bin/bash
 # Scan for Wi-Fi networks. Run through pkexec from moth-settings.
+#
+# NetworkManager prints one terse line per BSS:
+#   SSID:SIGNAL:SECURITY
+# (colons and backslashes inside the SSID are escaped). If NetworkManager is
+# not running, fall back to the iw scan format the settings parser also knows.
 set -euo pipefail
 
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+export LC_ALL=C
+
+rfkill unblock wifi 2>/dev/null || true
+
+if command -v nmcli >/dev/null 2>&1 && nmcli -t general status >/dev/null 2>&1; then
+    nmcli radio wifi on >/dev/null 2>&1 || true
+    # A scan can fail with "Scanning not allowed immediately following
+    # previous scan"; that is fine, the cached list below is still useful.
+    nmcli device wifi rescan >/dev/null 2>&1 || true
+    sleep 2
+    out="$(nmcli -t -f SSID,SIGNAL,SECURITY device wifi list 2>/dev/null || true)"
+    if [ -n "$out" ]; then
+        printf '%s\n' "$out"
+        exit 0
+    fi
+fi
 
 iface=$(iw dev 2>/dev/null | awk '/Interface/{print $2; exit}')
 if [ -z "$iface" ]; then
@@ -10,6 +31,5 @@ if [ -z "$iface" ]; then
     exit 1
 fi
 
-rfkill unblock wifi 2>/dev/null || true
 ip link set "$iface" up 2>/dev/null || true
 iw dev "$iface" scan

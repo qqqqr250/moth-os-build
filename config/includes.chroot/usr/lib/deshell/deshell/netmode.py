@@ -209,3 +209,86 @@ def mode_hint(mode: str) -> str:
             "first; browsers and the app store are at the end."
         )
     return ""
+
+
+# -- NetworkManager device state -------------------------------------------
+
+
+def split_terse(line: str) -> list[str]:
+    """Split one ``nmcli -t`` line, honouring backslash-escaped separators."""
+    fields: list[str] = []
+    cur: list[str] = []
+    i = 0
+    while i < len(line):
+        ch = line[i]
+        if ch == "\\" and i + 1 < len(line):
+            cur.append(line[i + 1])
+            i += 2
+            continue
+        if ch == ":":
+            fields.append("".join(cur))
+            cur = []
+            i += 1
+            continue
+        cur.append(ch)
+        i += 1
+    fields.append("".join(cur))
+    return fields
+
+
+def parse_nmcli_devices(text: str) -> list[dict[str, str]]:
+    """Parse ``nmcli -t -f DEVICE,TYPE,STATE,CONNECTION device status``."""
+    devices: list[dict[str, str]] = []
+    for line in text.splitlines():
+        if not line.strip():
+            continue
+        fields = split_terse(line)
+        if len(fields) < 3:
+            continue
+        devices.append(
+            {
+                "device": fields[0],
+                "type": fields[1],
+                "state": fields[2],
+                "connection": fields[3] if len(fields) > 3 else "",
+            }
+        )
+    return devices
+
+
+def summarize_devices(devices: list[dict[str, str]]) -> tuple[str, str, str]:
+    """Return ``(kind, label, detail)`` for the panel indicator.
+
+    kind is one of ``wifi``, ``wired``, ``online`` or ``offline``. A connected
+    Wi-Fi device wins over wired so a laptop with a docked cable still shows
+    the wireless network name it is using; wired wins when Wi-Fi is absent or
+    disconnected.
+    """
+    wifi = [
+        d
+        for d in devices
+        if d["type"].startswith("wifi") and d["state"] == "connected"
+    ]
+    if wifi:
+        d = wifi[0]
+        name = d["connection"] or "Wi-Fi"
+        return "wifi", name, f"{d['device']}: {name}"
+    wired = [
+        d
+        for d in devices
+        if d["type"] in ("ethernet", "802-3-ethernet") and d["state"] == "connected"
+    ]
+    if wired:
+        d = wired[0]
+        return "wired", "Wired", f"{d['device']}: {d['connection'] or 'connected'}"
+    for d in devices:
+        if d["type"] != "loopback" and d["state"] == "connected":
+            return "online", "Online", f"{d['device']}: {d['connection'] or 'connected'}"
+    return "offline", "OFFLINE", "No active network connection"
+
+
+def indicator_text(label: str, limit: int = 14) -> str:
+    """Shorten a long SSID for the 34px panel without cutting mid-word blindly."""
+    if len(label) <= limit:
+        return label
+    return label[: limit - 1].rstrip() + "…"

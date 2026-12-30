@@ -46,6 +46,18 @@ if [ -d /run/systemd/system ]; then
     systemctl enable earlyoom.service >/dev/null 2>&1 || true
 fi
 
+# NetworkManager owns networking (Wi-Fi, Ethernet, DHCP and DNS). Enable it
+# for the next boot, clear any stale mask left by older MOTH OS images, and
+# retire the old dhcpcd unit so the two never compete for an interface.
+if command -v systemctl >/dev/null 2>&1; then
+    systemctl unmask NetworkManager.service >/dev/null 2>&1 || true
+    systemctl enable NetworkManager.service >/dev/null 2>&1 || true
+    systemctl enable moth-rfkill.service >/dev/null 2>&1 || true
+    systemctl disable dhcpcd.service >/dev/null 2>&1 || true
+    systemctl disable networking.service >/dev/null 2>&1 || true
+    rm -f /etc/systemd/system/dhcpcd.service
+fi
+
 # Enable the default-deny firewall and the resolv.conf guard, but do not start
 # them here: on an upgrade that could cut an active SSH session. They load at
 # the next boot.

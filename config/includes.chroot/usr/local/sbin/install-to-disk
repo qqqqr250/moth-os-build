@@ -589,8 +589,7 @@ install_yami_shell() {
     # Yami is a Wayland shell for niri/Hyprland/sway. MOTH OS uses sway (in
     # bookworm) and Yami's official installer, which downloads the signed
     # prebuilt x86_64 release. It runs as the target user with --no-sudo:
-    # packages and services were handled above, and MOTH OS keeps dhcpcd
-    # instead of NetworkManager.
+    # packages and services were handled above; MOTH OS uses NetworkManager.
     local uid gid home src data sway_dir sway_cfg ylang log tail_out
     uid="$(chroot "$MNT" id -u user)" || die "Cannot find the target user."
     gid="$(chroot "$MNT" id -g user)" || die "Cannot find the target user's group."
@@ -840,14 +839,17 @@ install_desktop_environment() {
             die "Cannot install $DESKTOP_NAME. Check the network and free disk space, or choose Openbox + deshell."
         fi
     fi
-    # Cinnamon and Yami pull NetworkManager in (Yami's package set names it);
-    # MOTH OS uses dhcpcd, so mask NetworkManager offline in the target (which
-    # also prevents D-Bus activation) instead of letting it fight dhcpcd for
-    # the interfaces. Also make sure no desktop dependency left a display
-    # manager enabled to compete with the tty1 autologin session.
-    systemctl --root="$MNT" mask NetworkManager.service \
-        >/dev/null 2>&1 ||
-        ln -sfn /dev/null "$MNT/etc/systemd/system/NetworkManager.service" 2>/dev/null || true
+    # MOTH OS uses NetworkManager for wired and wireless networking. The live
+    # system already enables it and the rsync above copied that symlink, but
+    # desktop packages (Cinnamon, GNOME, Yami) may also pull NetworkManager in;
+    # make sure it is enabled in the target and never left masked from an
+    # older image. Also make sure no desktop dependency left a display manager
+    # enabled to compete with the tty1 autologin session.
+    if [ -e "$MNT/usr/sbin/NetworkManager" ] || [ -e "$MNT/usr/bin/nmcli" ]; then
+        systemctl --root="$MNT" unmask NetworkManager.service >/dev/null 2>&1 || true
+        systemctl --root="$MNT" enable NetworkManager.service >/dev/null 2>&1 || true
+        systemctl --root="$MNT" disable dhcpcd.service >/dev/null 2>&1 || true
+    fi
     for dm in lightdm sddm gdm3; do
         systemctl --root="$MNT" disable "$dm.service" \
             >/dev/null 2>&1 || true

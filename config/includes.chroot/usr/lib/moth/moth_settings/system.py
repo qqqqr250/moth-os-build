@@ -370,6 +370,57 @@ def wifi_status(iface: str) -> dict[str, str]:
     return status
 
 
+def _split_nmcli_terse(line: str) -> list[str]:
+    """Split one ``nmcli -t`` line, honouring backslash-escaped separators."""
+    fields: list[str] = []
+    cur: list[str] = []
+    i = 0
+    while i < len(line):
+        ch = line[i]
+        if ch == "\\" and i + 1 < len(line):
+            cur.append(line[i + 1])
+            i += 2
+            continue
+        if ch == ":":
+            fields.append("".join(cur))
+            cur = []
+            i += 1
+            continue
+        cur.append(ch)
+        i += 1
+    fields.append("".join(cur))
+    return fields
+
+
+def parse_nmcli_scan(text: str) -> list[dict]:
+    """Parse ``nmcli -t -f SSID,SIGNAL,SECURITY device wifi list``.
+
+    The terse format is ``SSID:SIGNAL:SECURITY`` with ``:`` and ``\\``
+    escaped by a backslash. Hidden networks (empty SSID) are skipped and
+    duplicate BSSIDs of one SSID collapse to the strongest signal.
+    """
+    best: dict[str, dict] = {}
+    for line in text.splitlines():
+        if not line.strip():
+            continue
+        fields = _split_nmcli_terse(line)
+        if len(fields) < 3:
+            continue
+        ssid = fields[0].strip()
+        if not ssid:
+            continue
+        try:
+            signal = int(fields[1].strip())
+        except ValueError:
+            continue
+        security = fields[2].strip()
+        secured = security not in ("", "--", "none")
+        old = best.get(ssid)
+        if old is None or signal > old["signal"]:
+            best[ssid] = {"ssid": ssid, "signal": signal, "secured": secured}
+    return sorted(best.values(), key=lambda item: item["signal"], reverse=True)
+
+
 def parse_iw_scan(text: str) -> list[dict]:
     """Parse ``iw dev <iface> scan`` into one entry per visible SSID."""
     best: dict[str, dict] = {}
@@ -418,7 +469,9 @@ def scan_wifi() -> tuple[bool, list[dict] | str]:
     ok, out, err = pkexec(["/usr/lib/moth/moth-wifi-scan"], timeout=90)
     if not ok:
         return False, err.strip() or out.strip() or "scan failed"
-    return True, parse_iw_scan(out)
+    if any(line.startswith("BSS ") for line in out.splitlines()):
+        return True, parse_iw_scan(out)
+    return True, parse_nmcli_scan(out)
 
 
 def connect_wifi(ssid: str, password: str):

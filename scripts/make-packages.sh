@@ -118,7 +118,8 @@ add moth-base \
     etc/profile.d/moth-prompt.sh \
     etc/sysctl.d/99-moth-lowram.conf \
     etc/systemd/journald.conf.d/moth.conf \
-    etc/systemd/system/dhcpcd.service \
+    etc/NetworkManager/conf.d/10-moth.conf \
+    etc/systemd/system/moth-rfkill.service \
     etc/systemd/system/moth-resolv.service \
     usr/lib/systemd/system/moth-firewall.service \
     usr/lib/moth/write-live-motd \
@@ -153,7 +154,7 @@ put moth-base 0644 "$PKG/moth-fetch/upstream/README.md" \
     usr/share/doc/moth-base/fetch/README.md
 stage_common moth-base
 build moth-base all \
-    "zram-tools, earlyoom, dhcpcd-base, nftables, systemd, ca-certificates, whiptail, locales-all, parted, e2fsprogs, util-linux"
+    "zram-tools, earlyoom, network-manager, dhcpcd-base, nftables, systemd, ca-certificates, whiptail, locales-all, parted, e2fsprogs, util-linux"
 
 # ---- moth-desktop --------------------------------------------------------
 add moth-desktop \

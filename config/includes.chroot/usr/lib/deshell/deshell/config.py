@@ -24,8 +24,9 @@ class PanelConfig:
     height: int = 34
     margin: int = 0  # outer gap; 0 means edge to edge
     # 2 added the memory indicator; 3 added the dim / low-power toggle;
-    # 4 added the system monitor and the notification centre
-    modules_version: int = 4
+    # 4 added the system monitor and the notification centre;
+    # 5 added the network indicator
+    modules_version: int = 5
     left: list[str] = field(default_factory=lambda: ["launcher", "workspaces"])
     center: list[str] = field(default_factory=lambda: ["tasklist"])
     right: list[str] = field(
@@ -34,6 +35,7 @@ class PanelConfig:
             "memory",
             "dim",
             "system",
+            "net",
             "battery",
             "tray",
             "notify",
@@ -162,10 +164,10 @@ DEFAULT_TOML = """\
 position = "top"      # "top" or "bottom"
 height = 34
 margin = 0
-modules_version = 4
+modules_version = 5
 left = ["launcher", "workspaces"]
 center = ["tasklist"]
-right = ["volume", "memory", "dim", "system", "battery", "tray", "notify", "clock", "power"]
+right = ["volume", "memory", "dim", "system", "net", "battery", "tray", "notify", "clock", "power"]
 
 [theme]
 accent = "#ffb454"
@@ -283,6 +285,7 @@ def load_config(path: str | os.PathLike | None = None) -> ShellConfig:
     old_panel = False
     old_dim = False
     old_system = False
+    old_net = False
 
     if target.exists():
         try:
@@ -302,6 +305,9 @@ def load_config(path: str | os.PathLike | None = None) -> ShellConfig:
             )
             old_system = isinstance(panel_data, dict) and (
                 not isinstance(version, int) or version < 4
+            )
+            old_net = isinstance(panel_data, dict) and (
+                not isinstance(version, int) or version < 5
             )
             _merge(cfg, loaded)
         except (OSError, tomllib.TOMLDecodeError) as exc:
@@ -347,7 +353,20 @@ def load_config(path: str | os.PathLike | None = None) -> ShellConfig:
             else:
                 right.append(name)
         cfg.panel.right = right
-    cfg.panel.modules_version = 4
+    # Configs from before this release have no network indicator. Add it once
+    # after the system monitor (or the nearest right-side anchor).
+    if old_net and "net" not in cfg.panel.right:
+        right = list(cfg.panel.right)
+        anchor = next(
+            (name for name in ("system", "dim", "memory", "volume") if name in right),
+            None,
+        )
+        if anchor is None:
+            right.append("net")
+        else:
+            right.insert(right.index(anchor) + 1, "net")
+        cfg.panel.right = right
+    cfg.panel.modules_version = 5
 
     _validate(cfg)
     return cfg

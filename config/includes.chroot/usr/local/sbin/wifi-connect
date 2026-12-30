@@ -1,8 +1,13 @@
 #!/bin/bash
-# Connect to a Wi-Fi network using wpa_supplicant + dhcpcd.
+# Connect to a Wi-Fi network.
+#
+# NetworkManager (nmcli) does the work: it scans, associates, runs DHCP and
+# sets DNS. If NetworkManager is not available (for example on an older image
+# upgraded in place without it), fall back to wpa_supplicant + dhcpcd.
 set -euo pipefail
 
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+export LC_ALL=C
 
 if [ "$(id -u)" -ne 0 ]; then
     exec sudo -- "$0" "$@"
@@ -13,12 +18,50 @@ if [ "$#" -lt 1 ] || [ "$#" -gt 2 ]; then
     exit 1
 fi
 
-# Some laptops ship with the radio blocked.
+# Some laptops ship with the radio soft-blocked.
 rfkill unblock wifi 2>/dev/null || true
 
 SSID="$1"
 PASS="${2:-}"
 
+nm_ready() {
+    command -v nmcli >/dev/null 2>&1 && nmcli -t general status >/dev/null 2>&1
+}
+
+if nm_ready; then
+    nmcli radio wifi on >/dev/null 2>&1 || true
+
+    # Replace any previous profile for this SSID so a changed password (or a
+    # switch between open and secured) works instead of reusing stale secrets.
+    nmcli connection delete id "$SSID" >/dev/null 2>&1 || true
+
+    echo "Connecting to '$SSID' ..."
+    if [ -n "$PASS" ]; then
+        if ! nmcli device wifi connect "$SSID" password "$PASS" </dev/null; then
+            echo "Could not connect to '$SSID'. Check the SSID, password and signal." >&2
+            echo "Nearby networks: nmcli device wifi list" >&2
+            exit 1
+        fi
+    else
+        if ! nmcli device wifi connect "$SSID" </dev/null; then
+            echo "Could not connect to '$SSID' (open network)." >&2
+            echo "Nearby networks: nmcli device wifi list" >&2
+            exit 1
+        fi
+    fi
+
+    IFACE="$(nmcli -t -f DEVICE,TYPE,STATE device status 2>/dev/null |
+        awk -F: '$2=="wifi" && $3=="connected" {print $1; exit}')"
+    if [ -n "$IFACE" ]; then
+        echo "Connected on $IFACE."
+        ip -br address show "$IFACE" || true
+    else
+        echo "NetworkManager reported success; checking status with: nmcli device status"
+    fi
+    exit 0
+fi
+
+# --- fallback: wpa_supplicant + dhcpcd -----------------------------------
 IFACE="$(iw dev 2>/dev/null | awk '/Interface/{print $2; exit}')"
 if [ -z "$IFACE" ]; then
     echo "No wireless interface found (iw dev)." >&2
@@ -31,12 +74,12 @@ CONF="/etc/wpa_supplicant/wpa_supplicant-$IFACE.conf"
 if [ -n "$PASS" ]; then
     wpa_passphrase "$SSID" "$PASS" | sed '/#psk=/d' > "$CONF"
 else
-    cat > "$CONF" <<EOF
+    cat > "$CONF" <<CONF_EOF
 network={
     ssid="$SSID"
     key_mgmt=NONE
 }
-EOF
+CONF_EOF
 fi
 chmod 600 "$CONF"
 

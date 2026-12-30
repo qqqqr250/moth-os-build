@@ -227,7 +227,7 @@ need Internet access in the live session and more disk space:
 | `enlightenment` | `enlightenment` | `enlightenment_start` |
 | `sugar` | `sugar-session`, `sugar-themes`, `sugar-icon-theme`, Sugar activities (`browse`, `calculate`, `chat`, `imageviewer`, `jukebox`, `log`, `memorize`, `pippy`, `read`, `terminal`, `write`) | `sugar` |
 | `wmaker` | `wmaker`, `wmaker-utils`, `gnustep` | `wmaker` |
-| `yami` (amd64 only) | `sway`, `xwayland`, portals (`wlr`/`gtk`), PipeWire, `kitty`, `network-manager` (masked), Yami runtime tools, plus Yami's official installer (GitHub release) | `sway` (Wayland) |
+| `yami` (amd64 only) | `sway`, `xwayland`, portals (`wlr`/`gtk`), PipeWire, `kitty`, `network-manager`, Yami runtime tools, plus Yami's official installer (GitHub release) | `sway` (Wayland) |
 | `tv` (amd64 only) | `moth-tv`: Kodi 20, `kodi-pvr-iptvsimple`, inputstream Adaptive/RTMP/FFmpegDirect, `kodi-peripheral-joystick`, `kodi-visualization-spectrum`, `libcec6`, `cec-utils`, `ir-keytable`, `lirc`, `lirc-x`, `evtest`, `joystick` — included on the TV ISO, otherwise from the MOTH OS repo + Debian | Openbox + deshell with Kodi (`moth-tv-kodi`) on top |
 
 These are all the desktop environments from the wider Linux landscape that
@@ -257,7 +257,7 @@ x86_64 and glibc 2.34+, and bookworm does not carry niri/xwayland-satellite or
 the Rust toolchain Yami would need to build there, so MOTH OS runs Yami on
 `sway` instead. Selecting it installs the Debian Wayland/sway packages above,
 then runs Yami's official installer as the target user (`--no-sudo`, so
-MOTH OS's dhcpcd networking and services stay in charge), installs the
+MOTH OS's NetworkManager networking and services stay in charge), installs the
 `yami-agents` portal/D-Bus files it skips without root, adds the `cliphist`
 clipboard helper as a static GitHub binary (bookworm does not package it),
 and writes a minimal `~/.config/sway/config` that starts `yami-shell
@@ -622,7 +622,7 @@ MOTH look and tools:
   `0750-tv-packages.chroot` is copied only for `amd64-tv`; normal builds strip
   the TV files/menu entry and do not stage `moth-tv_*.deb`.
 - Writes `/usr/lib/os-release` (MOTH OS 13, `ID=moth`), `/etc/issue`, hostname
-  `moth`, enables `dhcpcd`, `zramswap`, `earlyoom`, `moth-resolv`, volatile
+  `moth`, enables `NetworkManager`, `moth-rfkill`, `zramswap`, `earlyoom`, `moth-resolv`, volatile
   journald, the default-deny `moth-firewall`, and the live user with
   passwordless sudo and tty1 autologin.
 - Installs deshell system-wide (`/usr/lib/deshell` + `/usr/bin/deshell`) because

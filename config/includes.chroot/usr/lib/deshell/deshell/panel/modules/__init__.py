@@ -19,6 +19,7 @@ from .clock import Clock  # noqa: E402
 from .dim import Dim  # noqa: E402
 from .launcher import LauncherButton  # noqa: E402
 from .memory import Memory  # noqa: E402
+from .net import Net  # noqa: E402
 from .notify import NotifyButton  # noqa: E402
 from .power import PowerButton  # noqa: E402
 from .system import System  # noqa: E402
@@ -35,6 +36,7 @@ BUILTIN = {
     "dim": Dim,
     "launcher": LauncherButton,
     "memory": Memory,
+    "net": Net,
     "notify": NotifyButton,
     "power": PowerButton,
     "system": System,

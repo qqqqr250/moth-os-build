@@ -28,6 +28,9 @@ manpages
 cron
 
 # --- networking ---
+network-manager
+polkitd
+pkexec
 iproute2
 iputils-ping
 net-tools
@@ -70,6 +73,9 @@ firmware-ipw2x00
 firmware-realtek
 firmware-atheros
 firmware-brcm80211
+firmware-mediatek
+firmware-misc-nonfree
+firmware-ti-connectivity
 firmware-libertas
 firmware-zd1211
 

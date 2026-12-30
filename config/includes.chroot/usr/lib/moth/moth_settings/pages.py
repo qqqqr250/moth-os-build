@@ -736,9 +736,9 @@ class NetworkPage(Page):
         self.pack(section("Wi-Fi"))
         self.pack(
             hint(
-                "Scan for nearby networks and connect with WPA/WPA2 or an open "
-                "network. The password is stored by wpa_supplicant for this "
-                "machine."
+                "Scan for nearby networks and connect with WPA/WPA2/WPA3 or an "
+                "open network. NetworkManager stores the password for this "
+                "machine and reconnects automatically on the next boot."
             )
         )
         self.scan_button = Gtk.Button(label="Scan for Networks")
