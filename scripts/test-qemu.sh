@@ -11,6 +11,7 @@
 #                   instead of the ISO
 # Environment:
 #   SERIAL=1        no display, serial console on stdio
+#   SERIAL_SOCK=... no display, serial console on a unix socket (scripted tests)
 #   QEMU_TIMEOUT=.. stop QEMU after N seconds (uses timeout(1); exit 124)
 #   OVMF_CODE=...   override the OVMF code firmware file
 #   OVMF_VARS=...   override the OVMF NVRAM template
@@ -187,7 +188,11 @@ if [ -n "${QEMU_TIMEOUT:-}" ]; then
     RUN=(timeout --kill-after=10 "$QEMU_TIMEOUT")
 fi
 
-if [ "${SERIAL:-0}" = "1" ]; then
+if [ -n "${SERIAL_SOCK:-}" ]; then
+    rm -f "$SERIAL_SOCK"
+    "${RUN[@]}" "$QEMU" "${ARGS[@]}" -display none \
+        -serial "unix:$SERIAL_SOCK,server=on,wait=off"
+elif [ "${SERIAL:-0}" = "1" ]; then
     "${RUN[@]}" "$QEMU" "${ARGS[@]}" -display none -serial mon:stdio
 else
     "${RUN[@]}" "$QEMU" "${ARGS[@]}"
