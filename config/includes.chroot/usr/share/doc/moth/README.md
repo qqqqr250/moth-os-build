@@ -360,6 +360,31 @@ sudo mothctl ssh on --temp 30m   # temporary window, expires by itself
 
 SSH is installed but off by default.
 
+## Sound
+
+MOTH OS ships PulseAudio (`pactl`), ALSA utilities (`alsamixer`, `amixer`,
+`aplay`), ALSA UCM profiles, `pavucontrol` and the Intel SOF/SST firmware
+packages. The deshell panel has a volume indicator; the volume media keys
+adjust or mute it with an on-screen display. `moth-audio-init.service`
+unmutes Master/PCM/Speaker/Headphone at 70% on first boot (later boots restore
+the saved ALSA mixer state).
+
+```sh
+pavucontrol                      # GUI: output device, volume, per-app volume
+alsamixer                        # console mixer (F6 selects the sound card)
+amixer sset Master 70% unmute
+aplay -l                         # list playback devices
+lspci -nnk | grep -A3 -i audio   # HDA/SOF controller and driver
+dmesg | grep -iE 'snd|sof|firmware'
+```
+
+If `aplay -l` shows no card, the kernel driver or firmware for that codec is
+missing (common on very new laptops with SOF / CS35L41). Check `dmesg` for the
+missing `firmware-*.bin`; `firmware-sof-signed` and `firmware-intel-sound` are
+already installed. If the card exists but is silent, open `pavucontrol` and
+make sure the default output is Speakers/Headphones rather than HDMI, and
+check the Output Devices tab is not muted.
+
 ## Control center: `mothctl`
 
 `mothctl` is a small static binary (amd64 and i386, no runtime dependencies)

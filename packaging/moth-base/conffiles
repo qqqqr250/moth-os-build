@@ -3,4 +3,5 @@
 /etc/systemd/journald.conf.d/moth.conf
 /etc/NetworkManager/conf.d/10-moth.conf
 /etc/systemd/system/moth-rfkill.service
+/etc/systemd/system/moth-audio-init.service
 /etc/systemd/system/moth-resolv.service

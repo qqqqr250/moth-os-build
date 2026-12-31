@@ -82,7 +82,8 @@ build() {
              usr/bin/moth-store usr/lib/moth/moth-store-helper \
              usr/lib/moth/moth-wifi-scan \
              usr/lib/moth/moth-wifi-connect-ui \
-             usr/local/sbin/install-to-disk usr/local/sbin/wifi-connect; do
+             usr/local/sbin/install-to-disk usr/local/sbin/wifi-connect \
+             usr/local/sbin/moth-audio-init; do
         [ -f "$root/$f" ] && chmod 0755 "$root/$f"
     done
 
@@ -120,12 +121,14 @@ add moth-base \
     etc/systemd/journald.conf.d/moth.conf \
     etc/NetworkManager/conf.d/10-moth.conf \
     etc/systemd/system/moth-rfkill.service \
+    etc/systemd/system/moth-audio-init.service \
     etc/systemd/system/moth-resolv.service \
     usr/lib/systemd/system/moth-firewall.service \
     usr/lib/moth/write-live-motd \
     usr/bin/moth-language \
     usr/local/sbin/install-to-disk \
     usr/local/sbin/wifi-connect \
+    usr/local/sbin/moth-audio-init \
     usr/share/moth/presets \
     usr/share/doc/moth/README.md
 # fetch lives in moth-base so a normal `apt upgrade` delivers it. Both
@@ -194,7 +197,7 @@ stage_common moth-desktop
 put moth-desktop 0644 "$INCLUDES/etc/X11/xinit/xinitrc" \
     usr/share/moth/xinitrc
 build moth-desktop all \
-    "xserver-xorg, xserver-xorg-legacy, xinit, x11-xserver-utils, x11-utils, xterm, links2, w3m, less, openbox, menu, desktop-file-utils, adwaita-icon-theme, librsvg2-common, fonts-dejavu-core, fonts-noto-core, fonts-noto-ui-core, fonts-noto-cjk, fonts-noto-color-emoji, fonts-noto-mono, xfonts-base, libgl1-mesa-dri, dbus-user-session, python3-gi, python3-cairo, python3-gi-cairo, gir1.2-gtk-3.0, gir1.2-wnck-3.0, gir1.2-pango-1.0, locales-all, ibus, ibus-gtk, ibus-gtk3, ibus-m17n, ibus-libpinyin, ibus-anthy, ibus-hangul, ibus-table, im-config, xdg-utils, pcmanfm, gvfs, gvfs-backends, gvfs-fuse, lxpolkit, policykit-1, xarchiver, p7zip-full, xdg-user-dirs, systemd-timesyncd, libxss1"
+    "xserver-xorg, xserver-xorg-legacy, xinit, x11-xserver-utils, x11-utils, xterm, links2, w3m, less, openbox, menu, desktop-file-utils, adwaita-icon-theme, librsvg2-common, fonts-dejavu-core, fonts-noto-core, fonts-noto-ui-core, fonts-noto-cjk, fonts-noto-color-emoji, fonts-noto-mono, xfonts-base, libgl1-mesa-dri, pulseaudio, pulseaudio-utils, pavucontrol, alsa-utils, alsa-ucm-conf, libasound2-plugins, dbus-user-session, python3-gi, python3-cairo, python3-gi-cairo, gir1.2-gtk-3.0, gir1.2-wnck-3.0, gir1.2-pango-1.0, locales-all, ibus, ibus-gtk, ibus-gtk3, ibus-m17n, ibus-libpinyin, ibus-anthy, ibus-hangul, ibus-table, im-config, xdg-utils, pcmanfm, gvfs, gvfs-backends, gvfs-fuse, lxpolkit, policykit-1, xarchiver, p7zip-full, xdg-user-dirs, systemd-timesyncd, libxss1"
 
 # ---- moth-browser (amd64: Helium, i386: Firefox ESR) ---------------------
 add moth-browser usr/bin/helium

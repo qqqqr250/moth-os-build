@@ -116,6 +116,19 @@ case "$DESKTOP" in
         ;;
 esac
 
+# Audio: PulseAudio is the per-user sound server used by deshell's volume
+# indicator and by most applications (pactl/libpulse). Start it for the
+# lightweight X sessions that do not run their own sound server; GNOME,
+# Plasma and Cinnamon bring up PipeWire/PulseAudio through their session.
+case "$DESKTOP" in
+    deshell|xfce|lxde|lxqt|mate|enlightenment|sugar|wmaker|budgie)
+        if command -v pulseaudio >/dev/null 2>&1; then
+            export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+            pulseaudio --start --exit-idle-time=-1 >/dev/null 2>&1 || true
+        fi
+        ;;
+esac
+
 # Input methods. IBus is installed with the language support: start its daemon
 # for the session and point GTK2/GTK3, Qt and XIM clients at it. Without this
 # the CJK/Indic engines would be installed but could not type into PCManFM.

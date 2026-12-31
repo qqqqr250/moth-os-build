@@ -23,6 +23,7 @@ if ! dpkg -s network-manager >/dev/null 2>&1; then
 fi
 systemctl enable NetworkManager.service
 systemctl enable moth-rfkill.service
+systemctl enable moth-audio-init.service
 systemctl disable dhcpcd.service 2>/dev/null || true
 systemctl disable wpa_supplicant.service 2>/dev/null || true
 systemctl disable networking.service 2>/dev/null || true

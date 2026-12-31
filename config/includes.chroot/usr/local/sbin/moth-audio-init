@@ -1,0 +1,29 @@
+#!/bin/sh
+# Initialize ALSA mixer levels on first boot (and on every live boot) so the
+# speakers/headphones are not left muted at 0%. Later boots restore the saved
+# state so a user's mute/volume choice survives.
+set -e
+
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+command -v amixer >/dev/null 2>&1 || exit 0
+
+STATE=/var/lib/alsa/asound.state
+if [ -s "$STATE" ]; then
+    if command -v alsactl >/dev/null 2>&1; then
+        alsactl -f "$STATE" restore >/dev/null 2>&1 || true
+    fi
+    exit 0
+fi
+
+# Common HDA / USB / SOF playback controls. amixer ignores names the codec
+# does not expose.
+for ctl in Master PCM Speaker Headphone Front "Master Playback" "Headphone Playback"; do
+    amixer -q sset "$ctl" 70% unmute >/dev/null 2>&1 || true
+done
+
+if command -v alsactl >/dev/null 2>&1; then
+    install -d /var/lib/alsa
+    alsactl store >/dev/null 2>&1 || true
+fi
+exit 0

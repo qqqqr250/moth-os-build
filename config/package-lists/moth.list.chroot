@@ -51,6 +51,16 @@ ppp
 pppoeconf
 wvdial
 
+# --- sound ---
+pulseaudio
+pulseaudio-utils
+pavucontrol
+alsa-utils
+alsa-ucm-conf
+libasound2-plugins
+firmware-sof-signed
+firmware-intel-sound
+
 # --- old hardware support ---
 pcmciautils
 setserial

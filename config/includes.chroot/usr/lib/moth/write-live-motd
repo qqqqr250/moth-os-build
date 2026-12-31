@@ -26,6 +26,7 @@ if [ -f /etc/moth/live-tv ]; then
   Install to disk:   sudo install-to-disk   (TV choice is preselected)
   Wi-Fi:             nmtui   (or: sudo wifi-connect "SSID" "password")
   Network status:    nmcli device status ; ip -br a ; cat /etc/resolv.conf
+  Sound:             panel volume, pavucontrol or alsamixer
   SSH:               disabled (sudo mothctl ssh on)
   Firewall:          default-deny inbound (mothctl firewall list)
   Low-RAM status:    mothctl mem     (or: sudo zramctl ; free -h)
@@ -49,6 +50,7 @@ cat > /etc/motd <<EOF
   Install to disk:   sudo install-to-disk
   Wi-Fi:             nmtui   (or: sudo wifi-connect "SSID" "password")
   Network status:    nmcli device status ; ip -br a ; cat /etc/resolv.conf
+  Sound:             panel volume, pavucontrol or alsamixer
   SSH:               disabled (sudo mothctl ssh on)
   Firewall:          default-deny inbound (mothctl firewall list)
   Low-RAM status:    mothctl mem     (or: sudo zramctl ; free -h)

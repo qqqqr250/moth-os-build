@@ -1,0 +1,13 @@
+[Unit]
+Description=MOTH OS ALSA mixer initialization
+Documentation=man:alsactl(1)
+After=local-fs.target sound.target
+ConditionPathExists=/proc/asound
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/moth-audio-init
+
+[Install]
+WantedBy=multi-user.target
