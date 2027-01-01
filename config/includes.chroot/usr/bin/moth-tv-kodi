@@ -23,12 +23,15 @@ fi
 # Seed MOTH branding into Kodi's per-user data on first run. Kodi shows
 # special://home/media/splash.jpg (or .png) at startup and keeps its settings
 # in ~/.kodi, so live persistence and installed systems both keep them.
+# Kodi opens temp/kodi.log before it creates its directory tree, so create the
+# standard Kodi home directories up front or it aborts on a fresh profile.
 KODI_HOME="${KODI_DATA:-$HOME/.kodi}"
+install -d "$KODI_HOME" "$KODI_HOME/temp" "$KODI_HOME/userdata" \
+    "$KODI_HOME/addons" "$KODI_HOME/media"
 if [ ! -f "$KODI_HOME/media/splash.jpg" ] &&
    [ ! -f "$KODI_HOME/media/splash.png" ]; then
     seed="/usr/share/moth/tv/kodi/media/splash.jpg"
     if [ -f "$seed" ]; then
-        install -d "$KODI_HOME/media"
         install -m 0644 "$seed" "$KODI_HOME/media/splash.jpg"
     fi
 fi
