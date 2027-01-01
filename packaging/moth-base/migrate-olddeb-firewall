@@ -1,0 +1,32 @@
+#!/bin/sh
+# Move a customised 12.x OldDeb firewall ruleset into the MOTH OS layout.
+# /etc/moth/firewall.nft is a conffile shipped by moth-base; only replace it
+# while it still matches the shipped default (or is missing). An edited copy in
+# /etc/moth wins. olddeb-base's preinst stages the old ruleset here before it
+# removes the obsolete 12.x conffile so dpkg can drop its status entry cleanly.
+set -e
+
+default=/usr/share/moth/firewall.nft.default
+target=/etc/moth/firewall.nft
+stage=/etc/moth/firewall.nft.olddeb-migrate
+
+copy_if_default() {
+    src="$1"
+    if [ -f "$src" ]; then
+        if [ ! -f "$target" ] || cmp -s "$target" "$default"; then
+            install -d /etc/moth
+            cp -a "$src" "$target"
+        fi
+    fi
+}
+
+if [ -f "$stage" ]; then
+    copy_if_default "$stage"
+    rm -f "$stage"
+fi
+
+if [ -f /etc/olddeb/firewall.nft ]; then
+    copy_if_default /etc/olddeb/firewall.nft
+fi
+
+exit 0

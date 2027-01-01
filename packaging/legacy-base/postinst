@@ -1,0 +1,11 @@
+#!/bin/sh
+# Finish migrating the staged 12.x firewall ruleset. moth-base's postinst
+# normally does this during the same upgrade; this covers the case where the
+# transitional package runs after it.
+set -e
+
+if [ -x /usr/lib/moth/migrate-olddeb-firewall ]; then
+    /usr/lib/moth/migrate-olddeb-firewall
+fi
+
+exit 0

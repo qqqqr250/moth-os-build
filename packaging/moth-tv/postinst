@@ -2,6 +2,12 @@
 # Install the MOTH TV launcher for deshell, Openbox and other desktop menus.
 set -e
 
+# Older TV builds seeded ~/.kodi as root; Kodi runs as the desktop user and
+# must be able to create its temp/profile directories.
+if [ -d /home/user/.kodi ]; then
+    chown -R user:user /home/user/.kodi 2>/dev/null || true
+fi
+
 if [ -f /usr/share/moth/tv/moth-tv-kodi.desktop ]; then
     install -d /usr/share/applications
     install -m 0644 /usr/share/moth/tv/moth-tv-kodi.desktop \

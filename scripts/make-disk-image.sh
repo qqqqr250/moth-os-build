@@ -176,7 +176,7 @@ cat > "$MNT/etc/motd" <<EOF
   Firewall:          default-deny inbound (mothctl firewall list)
   Low-RAM status:    mothctl mem    (or: sudo zramctl ; free -h)
   Dim / Low-Power:   mothctl dim toggle   (or the panel dim button)
-  Updates:           sudo apt update && sudo apt upgrade
+  Updates:           sudo apt update && sudo apt full-upgrade
   Control center:    mothctl        (sudo mothctl: firewall, ssh, cocoon, lamp)
   Presets:           mothctl preset list
 

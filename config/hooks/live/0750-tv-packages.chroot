@@ -55,7 +55,9 @@ chmod 0644 /etc/moth/live-tv
 # Seed the live user's Kodi data with the MOTH splash and launcher config so
 # the first live start already looks like MOTH OS TV.
 if [ -d /home/user ]; then
-    install -d -o user -g user /home/user/.kodi/media
+    install -d -o user -g user /home/user/.kodi \
+        /home/user/.kodi/temp /home/user/.kodi/userdata \
+        /home/user/.kodi/addons /home/user/.kodi/media
     install -o user -g user -m 0644 \
         /usr/share/moth/tv/kodi/media/splash.jpg \
         /home/user/.kodi/media/splash.jpg

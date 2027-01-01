@@ -26,8 +26,19 @@ fi
 # Kodi opens temp/kodi.log before it creates its directory tree, so create the
 # standard Kodi home directories up front or it aborts on a fresh profile.
 KODI_HOME="${KODI_DATA:-$HOME/.kodi}"
-install -d "$KODI_HOME" "$KODI_HOME/temp" "$KODI_HOME/userdata" \
-    "$KODI_HOME/addons" "$KODI_HOME/media"
+if ! mkdir -p "$KODI_HOME" "$KODI_HOME/temp" "$KODI_HOME/userdata" \
+    "$KODI_HOME/addons" "$KODI_HOME/media" 2>/dev/null; then
+    # TV images before 13.0.8 could leave ~/.kodi owned by root. Repair it
+    # through passwordless sudo when available, then retry as the user.
+    if command -v sudo >/dev/null 2>&1; then
+        sudo -n mkdir -p "$KODI_HOME" "$KODI_HOME/temp" \
+            "$KODI_HOME/userdata" "$KODI_HOME/addons" \
+            "$KODI_HOME/media" 2>/dev/null || true
+        sudo -n chown -R "$(id -u):$(id -g)" "$KODI_HOME" 2>/dev/null || true
+    fi
+    mkdir -p "$KODI_HOME" "$KODI_HOME/temp" "$KODI_HOME/userdata" \
+        "$KODI_HOME/addons" "$KODI_HOME/media"
+fi
 if [ ! -f "$KODI_HOME/media/splash.jpg" ] &&
    [ ! -f "$KODI_HOME/media/splash.png" ]; then
     seed="/usr/share/moth/tv/kodi/media/splash.jpg"

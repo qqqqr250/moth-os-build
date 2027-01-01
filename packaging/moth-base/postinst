@@ -1,6 +1,12 @@
 #!/bin/sh
 set -e
 
+# Migrate a customised 12.x firewall ruleset (staged by olddeb-base's preinst
+# or still in /etc/olddeb) before the old state directory is removed.
+if [ -x /usr/lib/moth/migrate-olddeb-firewall ]; then
+    /usr/lib/moth/migrate-olddeb-firewall
+fi
+
 # Migrate state from the 12.x layout (/etc/olddeb) to MOTH OS (/etc/moth).
 # Existing /etc/moth state always wins.
 if [ -d /etc/olddeb ]; then
@@ -10,19 +16,6 @@ if [ -d /etc/olddeb ]; then
             cp -a "/etc/olddeb/$item" "/etc/moth/$item"
         fi
     done
-    # firewall.nft is a conffile shipped by moth-base, so /etc/moth/firewall.nft
-    # already exists here. Migrate a customised 12.x ruleset when the new
-    # file is untouched (still matches the shipped checksum); an edited copy in
-    # /etc/moth wins.
-    if [ -f /etc/olddeb/firewall.nft ]; then
-        shipped="$(dpkg-query -W -f='${Conffiles}\n' moth-base 2>/dev/null |
-            awk '$2 == "/etc/moth/firewall.nft" { print $1; exit }')"
-        current="$(md5sum /etc/moth/firewall.nft 2>/dev/null | awk '{ print $1 }')"
-        if [ ! -f /etc/moth/firewall.nft ] ||
-           { [ -n "$shipped" ] && [ "$shipped" = "$current" ]; }; then
-            cp -a /etc/olddeb/firewall.nft /etc/moth/firewall.nft
-        fi
-    fi
     for item in firewall.allowed firewall.nft desktop installed; do
         if [ -e "/etc/moth/$item" ]; then
             rm -f "/etc/olddeb/$item"
@@ -73,16 +66,36 @@ else
         /etc/systemd/system/sysinit.target.wants/moth-resolv.service
 fi
 
-# Drop enablement symlinks and profile scripts left by the 12.x names
-# (the old scripts are not conffiles, but may be unowned copies on installed
-# systems; the browser environment file came from the old live-build hook).
+# Drop enablement symlinks, directories, files and profile scripts left by
+# the 12.x names (the old scripts are not conffiles, but may be unowned copies
+# on installed systems; the browser environment file came from the old
+# live-build hook).
 rm -f /etc/systemd/system/sysinit.target.wants/olddeb-resolv.service \
       /etc/systemd/system/sysinit.target.wants/olddeb-firewall.service \
       /etc/systemd/system/multi-user.target.wants/olddeb-resolv.service \
       /etc/profile.d/olddeb-browser.sh \
       /etc/profile.d/olddeb-prompt.sh
+rm -rf /usr/lib/olddeb /usr/share/olddeb /usr/share/doc/olddeb
 # The old control-center command name is retired; mothctl is the only command.
 rm -f /usr/bin/olddeb
+
+# MOTH OS 13 identity: the live image writes these in its branding hook, so
+# upgraded 12.x systems get the same os-release and issue files here.
+cat > /usr/lib/os-release <<'EOF'
+PRETTY_NAME="MOTH OS 13 (bookworm)"
+NAME="MOTH OS"
+VERSION_ID="13"
+VERSION="13 (bookworm)"
+VERSION_CODENAME=bookworm
+ID=moth
+ID_LIKE=debian
+ANSI_COLOR="0;34"
+HOME_URL="https://moth.nl0.net/"
+EOF
+ln -sf ../usr/lib/os-release /etc/os-release
+cat > /etc/issue <<'EOF'
+MOTH OS 13 (bookworm)  \n  \l
+EOF
 
 # Persistent firewall allows live in /etc/moth/firewall.allowed and are
 # managed by `mothctl firewall allow|deny`; seed the file with its header.
@@ -178,7 +191,7 @@ cat > /etc/motd <<EOF
   Firewall:          default-deny inbound (mothctl firewall list)
   Low-RAM status:    mothctl mem    (or: sudo zramctl ; free -h)
   Dim / Low-Power:   mothctl dim toggle   (or the panel dim button)
-  Updates:           sudo apt update && sudo apt upgrade
+  Updates:           sudo apt update && sudo apt full-upgrade
   Control center:    mothctl        (sudo mothctl: firewall, ssh, cocoon, lamp)
   Presets:           mothctl preset list
 

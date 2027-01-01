@@ -1,0 +1,21 @@
+#!/bin/sh
+# The 12.x olddeb-base package is replaced by an empty transitional package at
+# 13.0.0. Remove its obsolete conffiles before dpkg unpacks the new version so
+# dpkg drops them from its conffile database too. The customised firewall
+# ruleset is staged first for moth-base's postinst to migrate to /etc/moth.
+set -e
+
+if [ "$1" = "upgrade" ]; then
+    if [ -f /etc/olddeb/firewall.nft ] &&
+       [ ! -e /etc/moth/firewall.nft.olddeb-migrate ]; then
+        install -d /etc/moth
+        cp -a /etc/olddeb/firewall.nft /etc/moth/firewall.nft.olddeb-migrate
+    fi
+    rm -f /etc/olddeb/firewall.nft \
+          /etc/sysctl.d/99-olddeb-lowram.conf \
+          /etc/systemd/journald.conf.d/olddeb.conf \
+          /etc/systemd/system/olddeb-resolv.service \
+          /etc/systemd/system/dhcpcd.service
+fi
+
+exit 0

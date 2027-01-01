@@ -1,0 +1,10 @@
+#!/bin/sh
+# Drop the obsolete 12.x apt source before dpkg unpacks the transitional
+# package, so its conffile entry does not linger as obsolete in dpkg's status.
+set -e
+
+if [ "$1" = "upgrade" ]; then
+    rm -f /etc/apt/sources.list.d/olddeb.list
+fi
+
+exit 0

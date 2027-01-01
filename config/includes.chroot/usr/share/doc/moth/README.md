@@ -479,12 +479,11 @@ MOTH OS components come from the MOTH OS apt repository, signed by the archive
 key from the 12.x series, already configured:
 
 ```sh
-sudo apt update && sudo apt upgrade
+sudo apt update && sudo apt full-upgrade
 ```
 
-`apt` installs new packages needed by an upgrade; `apt-get upgrade` does not,
-so use `sudo apt upgrade` (not `apt-get upgrade`) if a release adds a package
-such as PCManFM. If a newly installed application does not appear in the
+`apt full-upgrade` installs new packages required by a release (for example a
+new dependency such as PCManFM); `apt-get upgrade` holds such packages back. If a newly installed application does not appear in the
 launcher, restart the desktop session: deshell scans applications at startup.
 
 The repository packages are:
@@ -511,7 +510,7 @@ a copy is also published in the repository directory. On older systems run
 
 ### Upgrading from the 12.x series
 
-A normal `sudo apt update && sudo apt upgrade` migrates the system. Existing
+A normal `sudo apt update && sudo apt full-upgrade` migrates the system. Existing
 12.x apt sources use the legacy `https://qqqqr250.github.io/olddeb/repo` URL;
 it keeps serving the same signed repository as a mirror, so the transitional
 packages are found:
@@ -589,7 +588,7 @@ them, so this step needs network access on older media.
 included in `moth-base`, so a normal upgrade delivers it:
 
 ```sh
-sudo apt update && sudo apt upgrade
+sudo apt update && sudo apt full-upgrade
 fetch
 ```
 

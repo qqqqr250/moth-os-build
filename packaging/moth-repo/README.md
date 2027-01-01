@@ -25,7 +25,7 @@ sudo apt install moth-base moth-desktop moth-browser
 From then on, MOTH OS components update in place:
 
 ```sh
-sudo apt update && sudo apt upgrade
+sudo apt update && sudo apt full-upgrade
 ```
 
 Systems from the 12.x series migrate on upgrade: the legacy transitional

@@ -34,7 +34,7 @@ cat <<'EOF'
 
 Done. From now on MOTH OS updates with:
 
-  sudo apt update && sudo apt upgrade
+  sudo apt update && sudo apt full-upgrade
 
 The repository is signed by the MOTH OS archive key (the same key since the
 12.x series; fingerprint DC18 1961 AEEF C176 D809 917A 54A9 58D0 051A 5060),

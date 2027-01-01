@@ -131,6 +131,13 @@ add moth-base \
     usr/local/sbin/moth-audio-init \
     usr/share/moth/presets \
     usr/share/doc/moth/README.md
+# Ship an untouched copy of the firewall ruleset so the migration can tell
+# whether /etc/moth/firewall.nft has been edited.
+put moth-base 0644 "$INCLUDES/etc/moth/firewall.nft" \
+    usr/share/moth/firewall.nft.default
+# The 12.x conffile cleanup helper used during in-place migration.
+put moth-base 0755 "$PKG/moth-base/migrate-olddeb-firewall" \
+    usr/lib/moth/migrate-olddeb-firewall
 # fetch lives in moth-base so a normal `apt upgrade` delivers it. Both
 # static builds are shipped and usr/bin/fetch selects the matching one.
 BINOUT="$ROOT/.cache/fetch" "$ROOT/scripts/build-fetch.sh"
