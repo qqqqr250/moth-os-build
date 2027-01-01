@@ -10,7 +10,7 @@ them into the released images.
 | | |
 |---|---|
 | Distribution | Debian 12 "bookworm" |
-| Version | 13 (repository package set 13.0.4; upgrades in place from the 12.x series) |
+| Version | 13 (repository package set 13.0.7; upgrades in place from the 12.x series) |
 | Architectures | i386 (`linux-image-686`, non-PAE) and amd64; MOTH OS TV is amd64-only |
 | Boot | BIOS (isolinux) + UEFI with Secure Boot on amd64 (shim + signed GRUB); i386 is BIOS-only |
 | Session | CLI by default; `startx` starts Xorg + the chosen desktop (default: Openbox + deshell); the TV ISO auto-starts Kodi |
@@ -347,7 +347,7 @@ installs them. That gives the image dpkg ownership and
 `/etc/apt/sources.list.d/moth.list`, so:
 
 ```sh
-sudo apt update && sudo apt upgrade
+sudo apt update && sudo apt full-upgrade
 ```
 
 updates the `moth-*` packages alongside Debian. The repository is published at
