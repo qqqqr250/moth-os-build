@@ -47,6 +47,15 @@ if [ ! -f "$KODI_HOME/media/splash.jpg" ] &&
     fi
 fi
 
+# Older MOTH TV images pointed /etc/localtime at /usr/share/zoneinfo/UTC.
+# Kodi 20's Debian build then saved the bogus timezone name "zoneinfo/UTC" in
+# guisettings.xml, which makes its date library abort on the next start.
+# Repair any such stored value before launching Kodi.
+if [ -f "$KODI_HOME/userdata/guisettings.xml" ]; then
+    sed -i -E 's|(<setting id="locale\.timezone">)zoneinfo/|\1|g' \
+        "$KODI_HOME/userdata/guisettings.xml" 2>/dev/null || true
+fi
+
 # Debian's /usr/bin/kodi wrapper restarts Kodi on exit code 65 (application
 # restart) and keeps its crash log. --fullscreen makes Kodi own the TV screen;
 # it runs under Openbox in the existing X session, not kodi-standalone.

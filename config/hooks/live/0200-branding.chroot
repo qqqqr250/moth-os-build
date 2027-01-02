@@ -23,8 +23,12 @@ chmod 0755 /usr/lib/moth/write-live-motd
 /usr/lib/moth/write-live-motd
 
 # --- timezone / locale / keyboard ---
-ln -sf /usr/share/zoneinfo/UTC /etc/localtime
-echo UTC > /etc/timezone
+# Use the two-level Etc/UTC zone name: Kodi 20's Debian build derives its
+# default timezone from the /etc/localtime symlink and misreads top-level
+# names such as UTC as "zoneinfo/UTC". Etc/UTC is what Debian's tzdata itself
+# selects and is accepted unchanged by Kodi's date library.
+ln -sf /usr/share/zoneinfo/Etc/UTC /etc/localtime
+echo Etc/UTC > /etc/timezone
 
 if ! grep -q '^en_US.UTF-8 UTF-8' /etc/locale.gen 2>/dev/null; then
     sed -i 's/^# *en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' /etc/locale.gen

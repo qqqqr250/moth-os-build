@@ -10,7 +10,7 @@ them into the released images.
 | | |
 |---|---|
 | Distribution | Debian 12 "bookworm" |
-| Version | 13 (repository package set 13.0.8; upgrades in place from the 12.x series) |
+| Version | 13 (repository package set 13.0.9; upgrades in place from the 12.x series) |
 | Architectures | i386 (`linux-image-686`, non-PAE) and amd64; MOTH OS TV is amd64-only |
 | Boot | BIOS (isolinux) + UEFI with Secure Boot on amd64 (shim + signed GRUB); i386 is BIOS-only |
 | Session | CLI by default; `startx` starts Xorg + the chosen desktop (default: Openbox + deshell); the TV ISO auto-starts Kodi |

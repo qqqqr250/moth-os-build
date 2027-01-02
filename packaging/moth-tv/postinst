@@ -8,6 +8,13 @@ if [ -d /home/user/.kodi ]; then
     chown -R user:user /home/user/.kodi 2>/dev/null || true
 fi
 
+# Older MOTH images linked /etc/localtime to /usr/share/zoneinfo/UTC. Kodi
+# 20's Debian build misparses that top-level zone name as "zoneinfo/UTC" and
+# aborts while starting its date library; use Debian's normal Etc/UTC link.
+if [ "$(readlink /etc/localtime 2>/dev/null || true)" = /usr/share/zoneinfo/UTC ]; then
+    ln -sf /usr/share/zoneinfo/Etc/UTC /etc/localtime
+fi
+
 if [ -f /usr/share/moth/tv/moth-tv-kodi.desktop ]; then
     install -d /usr/share/applications
     install -m 0644 /usr/share/moth/tv/moth-tv-kodi.desktop \

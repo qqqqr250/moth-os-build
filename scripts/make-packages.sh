@@ -75,6 +75,7 @@ build() {
              usr/lib/moth/install-helium \
              etc/X11/xinit/xinitrc \
              usr/lib/moth/write-live-motd \
+             usr/lib/moth/migrate-olddeb-firewall \
              usr/bin/moth-language usr/bin/moth-settings \
              usr/bin/moth-installer \
              usr/lib/moth/live-installer-setup \
